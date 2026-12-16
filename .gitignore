@@ -1,0 +1,23 @@
+# Liste fermée des fichiers destinés à la publication
+/*
+!/.gitignore
+!/README.md
+!/COPILOT_COLLABORATION.md
+!/PROJECT-CONTEXT/
+/PROJECT-CONTEXT/*
+!/PROJECT-CONTEXT/AGENTS.md
+!/PROJECT-CONTEXT/CONTEXTE.md
+!/PROJECT-CONTEXT/DECISIONS.md
+!/PROJECT-CONTEXT/MISSIONS.md
+!/PROJECT-CONTEXT/PASSATION.md
+!/Guide.txt
+!/Construire.ps1
+!/VeilleExplorateur.cs
+!/Jeux.cs
+!/Bibliotheques.cs
+!/Verification.cs
+!/.github/
+/.github/*
+!/.github/FUNDING.yml.example
+!/.github/FUNDING.yml
+!/LICENSE

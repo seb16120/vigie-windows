@@ -1,0 +1,180 @@
+VEILLE EXPLORATEUR 1.6.2  |  Windows 11 • compte actuel
+
+L’icône dans la zone de notification représente un dossier jaune avec un tracé bleu.
+Si elle est masquée, ouvre le chevron près de l’horloge.
+Un clic droit ouvre les commandes. Un double-clic affiche le journal ou examine une alerte.
+
+PARAMÈTRES DU LOGICIEL
+
+Clique droit sur le dossier jaune, puis choisis « Paramètres du logiciel… ».
+Ce bouton se trouve aussi dans « Jeux et incidents… ». Les réglages
+s’enregistrent immédiatement sur ce PC dans Preferences.txt.
+
+• Ajout automatique activé par défaut. Décoche cette case pour examiner
+  les titres proposés, coche ceux que tu souhaites et choisis « Ajouter
+  la sélection ». Les autres restent proposés à la prochaine recherche.
+• Fréquence de recherche des nouveaux jeux
+  – À intervalle régulier, choisis de 1 à 59 minutes, de 1 à 23 heures
+    ou de 1 à 365 jours. Si tu changes d’unité ou reprends un ancien
+    réglage, Veille limite la valeur au maximum de l’unité choisie.
+    Par défaut, Veille vérifie toutes les 30 minutes. Un jour vaut 24 heures.
+    DerniereRecherche.txt mémorise la dernière vérification terminée.
+    Fermer puis rouvrir Veille conserve le temps restant.
+  – À chaque redémarrage de Windows, Veille vérifie une fois après son
+    lancement. Une simple relance pendant le même démarrage ne suffit pas.
+    Veille estime le démarrage à partir de la durée de fonctionnement du PC.
+    Un changement manuel de l’horloge peut décaler cette estimation.
+  – À chaque lancement de Veille, une vérification est prévue à chaque
+    ouverture du logiciel, y compris si tu le relances manuellement.
+  – Manuellement uniquement, utilise « Rechercher maintenant ».
+• Une recherche automatique attend au moins 20 secondes après le lancement,
+  une session active et la fin du jeu détecté. Une recherche déjà lancée peut
+  finir en arrière-plan. Aucun jeu n’est lancé. « Rechercher maintenant » reste
+  disponible dans chaque mode hors pause. La recherche compte pour l’échéance
+  suivante. Changer la fréquence ne modifie pas le suivi des incidents.
+• En validation manuelle, la liste des candidats non ajoutés est temporaire.
+  Après une relance, « Rechercher maintenant » permet de la reconstituer.
+• Veille consulte les bibliothèques Steam, Epic Games, GOG, Ubisoft et des
+  dossiers de jeux locaux. Bibliotheques.tsv peut préciser des racines
+  supplémentaires, une par ligne, avec la plateforme, une tabulation puis
+  le chemin du dossier contenant les sous-dossiers de jeux.
+• Decouvertes.tsv complète le catalogue local. Les titres retirés ne sont
+  pas réajoutés automatiquement. Les désinstallations ne suppriment
+  ni le suivi ni les préférences. Si un exécutable est ambigu ou déplacé,
+  utilise « Ajouter un .exe… ». La détection ne couvre pas tous les lanceurs.
+
+RAPPORTS MARKDOWN
+
+« Rapports Markdown » ou « Rapports » ouvre le dossier local Rapports.
+Par défaut, un fichier .md est créé pour les nouveaux plantages et blocages
+signalés par Windows pour les titres suivis, Edge et l’Explorateur. Les gels
+observés donnent aussi lieu à un rapport. Un gel et un plantage ultérieur
+peuvent donc produire deux observations. Les rapports Windows rapprochés
+1000/1001 ou 1002/1001 peuvent être fusionnés. Les arrêts normaux ne comptent pas.
+
+Le rapport résume l’heure, le logiciel, le module et l’exception disponibles,
+les récurrences et, pour certains gels du Bureau ou d’Edge, la chaîne d’attente.
+Il n’inclut pas les chemins d’installation ni les titres d’onglets. Pour demander
+une analyse à Codex, vérifie le contenu et joins uniquement le fichier souhaité.
+Aucun envoi automatique. Les rapports restent sur le disque jusqu’à leur retrait.
+Décoche la deuxième option pour arrêter la génération des prochains rapports.
+
+JEUX ET INCIDENTS
+
+RÉGLAGES PAR JEU
+
+1. Ouvre « Jeux et incidents… » puis « Jeux suivis… ».
+2. Les deux cases du haut définissent les valeurs par défaut. La mention
+   « (défaut) » indique que la valeur change quand tu modifies la case.
+3. Fais un clic droit sur un jeu, ou sélectionne-le puis presse Maj + F10.
+   Pour le suivi, choisis Par défaut, Activer ou Désactiver.
+   Pour les notifications de Veille, choisis Par défaut, Masquer ou Autoriser.
+   « Catégorie » permet de corriger la détection ou de revenir au choix automatique.
+   Le choix s’applique à toutes les variantes du titre sur la plateforme indiquée.
+4. Pour annuler les deux exceptions d’un titre, utilise « Rétablir les deux
+   réglages par défaut ». Chaque option peut aussi revenir au défaut séparément.
+5. Valide par « Enregistrer ». « Annuler » abandonne les changements.
+   Une recherche filtre uniquement l’affichage. Les autres jeux sont conservés.
+
+Suivi et silence sont indépendants. Si un jeu est exclu du suivi et que
+ses notifications sont masquées, Veille détecte sa présence pour le silence
+sans enregistrer ses incidents. Si plusieurs jeux sont ouverts, un seul jeu
+en mode silencieux suffit pour masquer les notifications de Veille.
+Autoriser les notifications permet les alertes habituelles de Veille.
+Ce réglage ne modifie ni les notifications de Windows ni celles des jeux.
+La pause générale de Veille suspend aussi les exceptions.
+
+HISTORIQUE ET CATALOGUE
+
+• Clic droit sur le dossier jaune, puis « Jeux et incidents… ». Le tableau
+  est vide au départ. Les deux menus filtrent par titre et par catégorie.
+  La sixième colonne distingue jeu complet, démo, playtest, émulateur
+  et logiciel Steam. Le classement automatique se fonde sur les noms et
+  peut être corrigé même avant le premier incident. Sélectionne une ligne
+  pour afficher le code d’exception, le module et le numéro d’événement si disponibles.
+• « Jeux suivis… » permet de choisir des exécutables, de les retirer de la
+  liste sans effacer l’historique, de désactiver le suivi et de régler le mode
+  silencieux. Valide par « Enregistrer ». Choisis le fichier .exe du jeu
+  lui-même. L’ajouter ne le lance pas. Le suivi compare les noms des exécutables.
+  Deux programmes de même nom sont donc indiscernables.
+• Catalogue.tsv, s’il existe, conserve localement les chemins initiaux.
+  Non-retenus.tsv, s’il existe, décrit le tri initial avant la détection
+  automatique. Les exécutables génériques comme Game.exe sont exclus.
+• Dans « Jeux suivis… », saisis un nom de jeu, une plateforme ou un fichier
+  pour filtrer les résultats. « Retirer le titre » enlève toutes ses variantes
+  du suivi sans modifier l’installation du jeu. Vider la recherche réaffiche
+  la liste. Une fois enregistrée, ta sélection Jeux.txt prime sur le catalogue.
+• Pour League of Legends, choisis League of Legends.exe. L’ouverture du
+  client Riot ou du salon seul n’active pas le mode partie. Certaines
+  éditions changent de nom, vérifie le processus dans le Gestionnaire des tâches.
+• L’outil consulte les noms de processus de la session toutes les 5 secondes.
+  Les exceptions par titre et les valeurs par défaut sont dans Jeux.txt
+  après enregistrement. L’historique existant reste disponible.
+• Un gel observé correspond à une fenêtre que Windows signale sans réponse
+  pendant au moins 30 secondes. Un chargement peut suffire. L’outil note
+  la reprise ou la disparition du processus après le gel. Une sortie seule
+  n’est jamais classée comme un plantage. Il ne ferme ni ne relance de jeu.
+• Les plantages et blocages proviennent des nouveaux événements Application
+  1000, 1002 et de certains rapports 1001. Certains rapports proches sont
+  regroupés. Les compteurs de gels et de blocages peuvent décrire le même
+  incident. Un module cité ne prouve pas la cause du problème.
+• Seuls les nouveaux rapports Windows correspondant aux noms choisis sont
+  retenus pendant la surveillance. Aucun rattrapage des incidents antérieurs
+  ou survenus pendant une pause. Les jeux qui interceptent leurs propres
+  erreurs peuvent ne rien signaler à Windows. « Fiabilité Windows » ouvre
+  le Moniteur de fiabilité intégré pour compléter la vérification.
+• Les 500 dernières observations au maximum restent dans Incidents-jeux.tsv,
+  créé au premier incident. Jeux.txt est créé quand tu enregistres la liste.
+  Les deux fichiers sont dans le dossier de l’exécutable.
+  Aucun relevé matériel, aucune inspection mémoire du jeu et aucune superposition.
+
+FONCTIONNEMENT
+
+• Toutes les 5 secondes, l’outil examine le Bureau, la barre des tâches,
+  les fenêtres de dossiers et les fenêtres standard de Microsoft Edge.
+• Si le Bureau ET la barre des tâches sont tous deux absents pendant au moins
+  15 secondes en session active, il demande le lancement d’explorer.exe.
+  Délai de sécurité de 30 secondes au démarrage ou à la reprise.
+  Une seule tentative par disparition, avec 5 minutes minimum entre deux tentatives.
+• Si Windows signale une fenêtre sans réponse pendant au moins 20 secondes,
+  l’outil tente d’analyser la chaîne d’attente et affiche une notification.
+  Le journal reste accessible si Windows masque les notifications.
+• Aucune application n’est fermée automatiquement. « Examiner un blocage »
+  permet de confirmer l’arrêt d’un processus de dossiers isolé ou d’un
+  auxiliaire de dialogue Edge reconnu. Un clic sur Non laisse tout en place.
+  Le programme revérifie le processus avant d’agir. Il exclut le Bureau,
+  la barre des tâches et le navigateur principal. Si la cible est incertaine,
+  seule la consultation du journal est proposée.
+
+AVANT DE CONFIRMER UN ARRÊT
+
+Toutes les fenêtres de dossiers partageant le processus concerné se fermeront.
+Vérifie qu’aucune copie et aucun déplacement ne sont en cours. Les contrôles
+de l’outil ne peuvent pas détecter tous les transferts. Un téléchargement
+en attente peut être annulé si tu fermes son dialogue. Rouvre ensuite le
+dossier ou relance l’enregistrement depuis les téléchargements d’Edge.
+
+LIMITES ET CONFIDENTIALITÉ
+
+Le menu indique combien de fenêtres de dossiers observées ont un processus
+distinct du Bureau. Le réglage ne le garantit pas pour toutes les fenêtres.
+Il ne sépare pas chaque dossier des autres et ne s’applique pas aux boîtes d’Edge.
+L’outil ne répare pas une extension défectueuse. Un module entre crochets
+indique le point de départ d’un thread quand Windows le rend accessible.
+Cela ne prouve pas à lui seul que ce module est responsable.
+Journal.log et sa rotation Journal.log.1 restent locaux (environ 512 Kio chacun).
+Ils contiennent les heures, identifiants de processus et de threads, noms de
+modules et actions. Aucun titre d’onglet, nom de document ou contenu de fichier.
+Aucune communication réseau. Aucun changement de Google Drive.
+
+PAUSE ET RETRAIT
+
+1. Pour suspendre temporairement, choisis « Suspendre la surveillance ».
+2. Choisis « Quitter pour cette session » pour arrêter le logiciel.
+   Pour le relancer, ouvre VeilleExplorateur.exe.
+3. Cette version autonome ne crée aucun raccourci ni réglage de registre.
+   Pour la retirer, quitte-la, conserve les rapports et réglages utiles et
+   retire uniquement les fichiers du logiciel et les raccourcis que tu as créés.
+
+Si le Bureau reste absent, Ctrl + Maj + Échap ouvre le Gestionnaire des tâches.
+Choisis « Exécuter une nouvelle tâche », saisis explorer.exe et valide.
