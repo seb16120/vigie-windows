@@ -69,6 +69,12 @@ sealed class OverlayHistory {
         if(samples.Count>2048)samples.RemoveRange(0,samples.Count-2048);
         return trigger;
     }
+    internal string Nearby(DateTime at,LeagueFrames.Drop drop){
+        var sample=samples.LastOrDefault(s=>!s.Helper&&s.At<=at&&(at-s.At).TotalSeconds<=180&&
+            ((s.Appeared&&(drop!=null?drop.Near(s.At):(at-s.At).TotalSeconds<=10))||
+             (s.Start!=DateTime.MinValue&&s.Start<=at&&(drop!=null?drop.Near(s.Start):(at-s.Start).TotalSeconds<=10))));
+        return sample==null?null:sample.Name;
+    }
     internal IEnumerable<string> Describe(DateTime at,LeagueFrames.Drop drop){
         var recent=samples.Where(s=>s.At<=at&&(at-s.At).TotalSeconds<=180).ToList();
         if(recent.Count==0){
@@ -200,6 +206,7 @@ partial class Games {
             md.Add("Estimations à partir des durées moyennes par image du journal local de LoL. Seuil de baisse entre intervalles consécutifs de 30 % et 10 FPS au minimum.");
         }else md.Add("Cadence non mesurée pour ce titre.");
         md.Add("");md.Add("Composants observés dans les trois minutes précédentes, en heure locale");md.Add("");
+        e.NearbyOverlay=Overlays.Nearby(e.At,e.Drop);
         foreach(string line in Overlays.Describe(e.At,e.Drop))md.Add("- "+line);
         md.Add("");md.Add("Un lancement ou une fenêtre visible ne prouve ni une superposition dans le jeu ni la cause d’une baisse. Le relevé toutes les 5 secondes peut manquer une apparition brève.");
     }

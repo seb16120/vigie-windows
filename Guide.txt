@@ -1,8 +1,35 @@
-VEILLE EXPLORATEUR 1.6.7  |  Windows 11 • compte actuel
+VIGIE POUR WINDOWS 1.9.0  |  Windows 11 • compte actuel
 
 L’icône dans la zone de notification représente un dossier jaune avec un tracé bleu.
 Si elle est masquée, ouvre le chevron près de l’horloge.
-Un clic droit ouvre les commandes. Un double-clic affiche le journal ou examine une alerte.
+Un double-clic ouvre Vigie ou donne la priorité à l’examen d’une alerte.
+Le clic droit conserve les commandes rapides, y compris « Ouvrir le journal ».
+Si Vigie tourne déjà, relancer VeilleExplorateur.exe demande à la même
+instance d’ouvrir l’accueil.
+Choisis « Ouvrir Vigie » pour accéder à l’accueil même pendant une alerte.
+
+FENÊTRE PRINCIPALE
+
+• Accueil indique l’état de la surveillance. Suspendre et Reprendre agissent
+  comme les commandes du dossier jaune. Le filtre Win + G reste indépendant.
+• Navigateurs compte les fenêtres et les boîtes de dialogue par navigateur.
+  La dernière colonne précise combien de ces boîtes ont un propriétaire incertain.
+  Ces boîtes sont déjà comprises dans les deux colonnes de dialogues.
+• Jeux et incidents donne accès aux filtres, aux jeux suivis et aux rapports.
+• Paramètres du logiciel regroupe la découverte des jeux et les options Game Bar.
+• Conseils et diagnostics présente les observations, la confiance accordée
+  à chaque piste, un essai possible et la façon de revenir en arrière.
+  Sélectionne une entrée pour consulter les détails. Rien ne s’applique seul.
+  Les répétitions concernent le même exécutable et le même type d’incident
+  dans les 30 jours précédents, dans la limite de l’historique disponible.
+  Les données de l’Explorateur, des navigateurs, des FPS et des superpositions
+  ne sont disponibles dans cet onglet que pendant la session de Vigie.
+  Les rapports Markdown déjà créés restent consultables après redémarrage.
+
+Les compteurs de fenêtres sont actualisés sur les deux premiers onglets
+au rythme du suivi, environ toutes les cinq secondes. La pause efface ces
+compteurs de l’affichage. La croix ferme la fenêtre et laisse Vigie dans
+la zone de notification. Pour l’arrêter, choisis « Quitter pour cette session ».
 
 ARRÊTER LA GAME BAR
 
@@ -55,15 +82,15 @@ s’enregistrent immédiatement sur ce PC dans Preferences.txt.
 • Fréquence de recherche des nouveaux jeux
   – À intervalle régulier, choisis de 1 à 59 minutes, de 1 à 23 heures
     ou de 1 à 365 jours. Si tu changes d’unité ou reprends un ancien
-    réglage, Veille limite la valeur au maximum de l’unité choisie.
-    Par défaut, Veille vérifie toutes les 30 minutes. Un jour vaut 24 heures.
+    réglage, Vigie limite la valeur au maximum de l’unité choisie.
+    Par défaut, Vigie vérifie toutes les 30 minutes. Un jour vaut 24 heures.
     DerniereRecherche.txt mémorise la dernière vérification terminée.
-    Fermer puis rouvrir Veille conserve le temps restant.
-  – À chaque redémarrage de Windows, Veille vérifie une fois après son
+    Fermer puis rouvrir Vigie conserve le temps restant.
+  – À chaque redémarrage de Windows, Vigie vérifie une fois après son
     lancement. Une simple relance pendant le même démarrage ne suffit pas.
-    Veille estime le démarrage à partir de la durée de fonctionnement du PC.
+    Vigie estime le démarrage à partir de la durée de fonctionnement du PC.
     Un changement manuel de l’horloge peut décaler cette estimation.
-  – À chaque lancement de Veille, une vérification est prévue à chaque
+  – À chaque lancement de Vigie, une vérification est prévue à chaque
     ouverture du logiciel, y compris si tu le relances manuellement.
   – Manuellement uniquement, utilise « Rechercher maintenant ».
 • Une recherche automatique attend au moins 20 secondes après le lancement,
@@ -73,7 +100,7 @@ s’enregistrent immédiatement sur ce PC dans Preferences.txt.
   suivante. Changer la fréquence ne modifie pas le suivi des incidents.
 • En validation manuelle, la liste des candidats non ajoutés est temporaire.
   Après une relance, « Rechercher maintenant » permet de la reconstituer.
-• Veille consulte les bibliothèques Steam, Epic Games, GOG, Ubisoft et des
+• Vigie consulte les bibliothèques Steam, Epic Games, GOG, Ubisoft et des
   dossiers de jeux locaux. Bibliotheques.tsv peut préciser des racines
   supplémentaires, une par ligne, avec la plateforme, une tabulation puis
   le chemin du dossier contenant les sous-dossiers de jeux.
@@ -84,7 +111,23 @@ s’enregistrent immédiatement sur ce PC dans Preferences.txt.
 
 VOLUMES ET DÉCOUVERTE DES JEUX
 
-Dans « Paramètres du logiciel », la ligne Volumes.txt résume les règles
+Ouvre « Paramètres du logiciel » puis « Gérer les lecteurs… ».
+Vigie affiche les lecteurs locaux identifiés par Windows sur ce PC.
+La liste est établie sans parcourir les fichiers de ces lecteurs.
+
+• Autoriser inclut le volume dans les recherches. Le volume qui contient
+  Vigie doit être autorisé pour activer la découverte.
+• Ignorer écarte uniquement ce volume sans réserver sa lettre.
+• Exclure le disque bloque le support entier, toutes ses partitions et
+  la lettre exclue. Les supports de même numéro partagent un disque.
+• Choisis Enregistrer, vérifie le résumé et confirme. Les nouvelles règles
+  s’appliquent à la prochaine recherche. Pendant une recherche, attends sa
+  fin pour modifier les lecteurs. Les règles des disques absents restent
+  en place. Une copie Volumes.txt.*.bak garde chaque version remplacée.
+  Pour la restaurer, quitte Vigie, recopie la sauvegarde sous le nom
+  Volumes.txt dans le même dossier puis relance Vigie.
+
+Dans « Paramètres du logiciel », la ligne des lecteurs résume les règles
 effectives. « Jeux suivis » indique le volume mémorisé ou « Non actualisé »
 pour les références hors périmètre. Un jeu peut toujours être reconnu
 par son nom de processus, sans ouvrir l’exécutable sur son disque.
@@ -92,7 +135,7 @@ par son nom de processus, sans ouvrir l’exécutable sur son disque.
 • Les règles s’appliquent aux recherches manuelles, automatiques et à
   --inventaire. La sélection explicite d’un fichier dans « Ajouter un .exe »
   ouvre le sélecteur Windows. Évite de naviguer vers un disque à préserver.
-• Pour changer les règles, quitte Vigie puis ouvre Volumes.txt dans le
+• Pour une correction manuelle, quitte Vigie puis ouvre Volumes.txt dans le
   dossier du programme avec le Bloc-notes. Garde une copie privée avant
   modification. Change uniquement le premier signe de la ligne concernée.
   Un signe moins exclut le support, un signe plus permet la découverte
@@ -131,13 +174,14 @@ RAPPORTS MARKDOWN
 
 « Rapports Markdown » ou « Rapports » ouvre le dossier local Rapports.
 Par défaut, un fichier .md est créé pour les nouveaux plantages et blocages
-signalés par Windows pour les titres suivis, Edge et l’Explorateur. Les gels
-observés donnent aussi lieu à un rapport. Un gel et un plantage ultérieur
+signalés par Windows pour les titres suivis, les navigateurs reconnus et
+l’Explorateur. Les gels observés donnent aussi lieu à un rapport.
+Un gel et un plantage ultérieur
 peuvent donc produire deux observations. Les rapports Windows rapprochés
 1000/1001 ou 1002/1001 peuvent être fusionnés. Les arrêts normaux ne comptent pas.
 
 Le rapport résume l’heure, le logiciel, le module et l’exception disponibles,
-les récurrences et, pour certains gels du Bureau ou d’Edge, la chaîne d’attente.
+les récurrences et, pour certains gels du Bureau ou d’un navigateur, la chaîne d’attente.
 Il n’inclut pas les chemins d’installation ni les titres d’onglets. Pour demander
 une analyse à Codex, vérifie le contenu et joins uniquement le fichier souhaité.
 Aucun envoi automatique. Les rapports restent sur le disque jusqu’à leur retrait.
@@ -179,7 +223,7 @@ RÉGLAGES PAR JEU
    « (défaut) » indique que la valeur change quand tu modifies la case.
 3. Fais un clic droit sur un jeu, ou sélectionne-le puis presse Maj + F10.
    Pour le suivi, choisis Par défaut, Activer ou Désactiver.
-   Pour les notifications de Veille, choisis Par défaut, Masquer ou Autoriser.
+   Pour les notifications de Vigie, choisis Par défaut, Masquer ou Autoriser.
    « Catégorie » permet de corriger la détection ou de revenir au choix automatique.
    Le choix s’applique à toutes les variantes du titre sur la plateforme indiquée.
 4. Pour annuler les deux exceptions d’un titre, utilise « Rétablir les deux
@@ -188,12 +232,12 @@ RÉGLAGES PAR JEU
    Une recherche filtre uniquement l’affichage. Les autres jeux sont conservés.
 
 Suivi et silence sont indépendants. Si un jeu est exclu du suivi et que
-ses notifications sont masquées, Veille détecte sa présence pour le silence
+ses notifications sont masquées, Vigie détecte sa présence pour le silence
 sans enregistrer ses incidents. Si plusieurs jeux sont ouverts, un seul jeu
-en mode silencieux suffit pour masquer les notifications de Veille.
-Autoriser les notifications permet les alertes habituelles de Veille.
+en mode silencieux suffit pour masquer les notifications de Vigie.
+Autoriser les notifications permet les alertes habituelles de Vigie.
 Ce réglage ne modifie ni les notifications de Windows ni celles des jeux.
-La pause générale de Veille suspend aussi les exceptions.
+La pause générale de Vigie suspend aussi les exceptions.
 
 HISTORIQUE ET CATALOGUE
 
@@ -239,10 +283,35 @@ HISTORIQUE ET CATALOGUE
   Les deux fichiers sont dans le dossier de l’exécutable.
   Aucun relevé matériel, aucune inspection mémoire du jeu et aucune superposition.
 
+NAVIGATEURS ET « ENREGISTRER SOUS »
+
+Clique droit sur le dossier jaune, puis ouvre « Navigateurs ». La liste
+est actualisée à chaque ouverture du menu principal. Elle compte des
+fenêtres Windows, y compris certaines fenêtres auxiliaires, et non des onglets.
+Pour tester, fais Ctrl + S sur une page ordinaire, consulte le menu de
+Vigie, puis annule la boîte de dialogue sans enregistrer le fichier.
+
+Vigie reconnaît Microsoft Edge, Google Chrome, Mozilla Firefox, Brave,
+Vivaldi, Opera, Opera GX et Avast Secure Browser dans les emplacements
+habituels de Program Files et d’AppData local. Une version portable,
+une installation personnalisée ou un dialogue intégré à une page peut
+ne pas apparaître.
+
+Pour une boîte native, Vigie vérifie la fenêtre propriétaire et son
+processus. La mention « propriétaire non confirmé » indique que seul le
+processus qui héberge la boîte est connu. Les légendes usuelles françaises
+et anglaises donnent la mention « Enregistrer sous ». Toute autre légende
+reste générique. Aucun champ de saisie n’est consulté.
+
+Si une fenêtre reste bloquée, le journal et les rapports activés précisent
+le contexte. Les seuls événements du journal Windows ne permettent pas
+toujours d’identifier la fenêtre ou de distinguer Opera d’Opera GX.
+Les incidents des navigateurs restent séparés de l’historique des jeux.
+
 FONCTIONNEMENT
 
 • Toutes les 5 secondes, l’outil examine le Bureau, la barre des tâches,
-  les fenêtres de dossiers et les fenêtres standard de Microsoft Edge.
+  les fenêtres de dossiers et les fenêtres standard des navigateurs reconnus.
 • Si le Bureau ET la barre des tâches sont tous deux absents pendant au moins
   15 secondes en session active, il demande le lancement d’explorer.exe.
   Délai de sécurité de 30 secondes au démarrage ou à la reprise.
@@ -250,9 +319,10 @@ FONCTIONNEMENT
 • Si Windows signale une fenêtre sans réponse pendant au moins 20 secondes,
   l’outil tente d’analyser la chaîne d’attente et affiche une notification.
   Le journal reste accessible si Windows masque les notifications.
-• Aucune application n’est fermée automatiquement. « Examiner un blocage »
+• Aucun blocage ne déclenche de fermeture automatique. « Examiner un blocage »
   permet de confirmer l’arrêt d’un processus de dossiers isolé ou d’un
-  auxiliaire de dialogue Edge reconnu. Un clic sur Non laisse tout en place.
+  auxiliaire de dialogue Edge dont le propriétaire et le parent sont vérifiés.
+  Les autres navigateurs sont uniquement observés. Un clic sur Non annule.
   Le programme revérifie le processus avant d’agir. Il exclut le Bureau,
   la barre des tâches et le navigateur principal. Si la cible est incertaine,
   seule la consultation du journal est proposée.
@@ -269,7 +339,7 @@ LIMITES ET CONFIDENTIALITÉ
 
 Le menu indique combien de fenêtres de dossiers observées ont un processus
 distinct du Bureau. Le réglage ne le garantit pas pour toutes les fenêtres.
-Il ne sépare pas chaque dossier des autres et ne s’applique pas aux boîtes d’Edge.
+Il ne sépare pas chaque dossier des autres et ne s’applique pas aux boîtes des navigateurs.
 L’outil ne répare pas une extension défectueuse. Un module entre crochets
 indique le point de départ d’un thread quand Windows le rend accessible.
 Cela ne prouve pas à lui seul que ce module est responsable.

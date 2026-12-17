@@ -55,6 +55,7 @@ sealed class Library {
     }
     static string Norm(string text){return Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\d]","");}
     static bool Eligible(string name){
+        if(Browser.NameFor(name)!=null)return false;
         if(Regex.IsMatch(name,@"setup|dxweb|(?:msvc|directx|runtime|webview|installer|ue4prereq|unpack|service|redistributable|dependenc|vcredist|cleanup|repair|\.tmp\.exe)|^(?:7za|curl|cmd|steamcmd|powershell|msiexec|regsvr32|regedit|rundll32|explorer|taskkill|pythonw|node|git|java|dotnet|werfault|elevate)\.exe$",RegexOptions.IgnoreCase))return false;
         return GameEvent.Valid(name)&&!Regex.IsMatch(name,@"^(?:game|nw|javaw?|play|main|start|client|server|launcher\d*|UE[45]Game.*|test|setup.*|unins.*|python.*|dotnet|msiexec|explorer|msedge|cmd|powershell|rundll32|7z|chrome|ffmpeg|elevate|notification_helper|start_protected_game|steam|steamwebhelper|unity.*|vc_redist.*|dxsetup|unrealcef.*|EOS.*|RiotClient.*|Epic.*Launcher.*)\.exe$|crash|helper|bootstrap|anti.?cheat|battl.?eye|install|redist|prereq|updat|repair|unins|launcher|config|editor|benchmark|server|reporter|patcher|overlay|unrealengine|shadercompile|_BE\.exe",RegexOptions.IgnoreCase);
     }
@@ -271,19 +272,20 @@ partial class Games {
         if(String.IsNullOrWhiteSpace(s))return "Non renseigné";
         return Regex.Replace(s,@"[\p{C}\x60<>\[\]!]"," ").Trim();
     }
+    string ReportTitle(GameEvent e){return e.BrowserName??Browser.NameFor(e.App)??Label(e.App);}
     internal void Report(GameEvent e,string existing=null){
         if(!Reports||!(e.Kind==GameEvent.Crash||e.Kind==GameEvent.Hang||e.Kind==GameEvent.Slow||e.Kind==GameEvent.Stutter))return;
         try{
-            string title=Label(e.App);
-            var prior=(IsShell(e.App)?shellEvents:Rows).Where(x=>x!=e&&x.At<e.At&&x.Kind==e.Kind&&CI.Equals(Label(x.App),title)).OrderByDescending(x=>x.At).ToList();
+            string title=ReportTitle(e);
+            var prior=(IsShell(e.App)?shellEvents:Rows).Where(x=>x!=e&&x.At<e.At&&x.Kind==e.Kind&&CI.Equals(ReportTitle(x),title)).OrderByDescending(x=>x.At).ToList();
             var md=new List<string>{"# "+e.Kind+" · "+Safe(title),"","## Observation","",
                 "- Heure locale du PC — "+e.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz"),
-                "- Catégorie — "+(IsShell(e.App)?"Navigateur ou Explorateur Windows":KindOf(e.App)),
+                "- Catégorie — "+(Browser.NameFor(e.App)!=null?"Navigateur":IsShell(e.App)?"Explorateur Windows":KindOf(e.App)),
                 "- Exécutable — "+Safe(e.App),
                 "- Source — "+Safe(e.Source)+(e.Record!=0?" · journal Application, enregistrement "+e.Record:""),
                 "- Module signalé — "+Safe(e.Module),"- Exception — "+Safe(e.Code),
                 "","## Historique local","",
-                "Observations antérieures de même type pour ce titre "+(IsShell(e.App)?"dans les 100 derniers incidents Edge et Explorateur de cette session":"dans les 500 dernières entrées de jeu")+" — "+prior.Count+"."};
+                "Observations antérieures de même type pour ce titre "+(IsShell(e.App)?"dans les 100 derniers incidents des navigateurs et de l’Explorateur de cette session":"dans les 500 dernières entrées de jeu")+" — "+prior.Count+"."};
             foreach(var p in prior.Take(3))md.Add("- "+p.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")+" · "+Safe(p.Module)+" · "+Safe(p.Code));
             if(!String.IsNullOrEmpty(e.Note)){
                 md.Add("");md.Add("## Chaîne d’attente");md.Add("");
@@ -291,9 +293,11 @@ partial class Games {
             }
             if(!IsShell(e.App))PerformanceReport(e,md);
             md.Add("");md.Add("## Limites du diagnostic");md.Add("");
+            if(e.BrowserName==null&&Browser.NameFor(e.App)!=null)
+                md.Add("Identification par le nom de l’exécutable signalé par Windows. Aucune fenêtre attribuée.");
             md.Add(e.Kind==GameEvent.Stutter?"L’heure indiquée correspond au signalement ou à la détection. Les saccades sont comptées séparément des plantages et des gels.":
                 e.Kind==GameEvent.Slow?"Windows a signalé une fenêtre sans réponse pendant au moins "+(IsShell(e.App)?"20":"30")+" secondes. Un chargement peut suffire.":"Le module signalé désigne le contexte de l’erreur. Il ne prouve pas sa cause.");
-            md.Add("");md.Add("Rapport local de Veille Explorateur 1.6.7. Vérifier les informations avant partage.");
+            md.Add("");md.Add("Rapport local de Vigie pour Windows 1.9.0. Vérifier les informations avant partage.");
             Directory.CreateDirectory(ReportDir);
             string file=existing??Path.Combine(ReportDir,e.At.ToString("yyyyMMdd-HHmmss-fff")+"-"+e.Record+"-"+Guid.NewGuid().ToString("N").Substring(0,8)+".md");
             Save(file,md);e.ReportPath=file;
@@ -383,15 +387,21 @@ partial class Games {
         Pending.RemoveAll(additions.Contains);
     }
     internal void Preferences(Func<bool> paused,Action<Form> verify=null){
-        using(var form=new Form{Text="Paramètres du logiciel",StartPosition=FormStartPosition.CenterScreen,ClientSize=new Size(660,586),
-            FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10),AutoScaleMode=AutoScaleMode.Dpi})
-        using(var tips=new ToolTip{InitialDelay=450,ReshowDelay=150,AutoPopDelay=15000})
-        using(var tick=new Timer()){
+        using(var form=CreatePreferences(paused,null)){
+            if(verify==null)form.ShowDialog();else verify(form);
+        }
+    }
+    internal Form CreatePreferences(Func<bool> paused,Action home){
+            var form=new Form{Text="Paramètres du logiciel",StartPosition=FormStartPosition.CenterScreen,ClientSize=new Size(660,586),
+                FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10),AutoScaleMode=AutoScaleMode.Dpi};
+            var tips=new ToolTip{InitialDelay=450,ReshowDelay=150,AutoPopDelay=15000};
+            var tick=new Timer{Interval=600};
+            form.Disposed+=delegate{tick.Dispose();tips.Dispose();};
             var auto=new CheckBox{Left=18,Top=18,Width=610,Text="Ajouter automatiquement les nouveaux titres détectés",Checked=Auto};
             var reports=new CheckBox{Left=18,Top=53,Width=610,Text="Rapports locaux et analyse des superpositions en jeu",Checked=Reports};
             var title=new Label{Left=18,Top=91,Width=620,Height=24,Text="Fréquence de recherche des nouveaux jeux"};
             var mode=new ComboBox{Name="Mode",Left=18,Top=119,Width=333,DropDownStyle=ComboBoxStyle.DropDownList};
-            mode.Items.AddRange(new[]{"À intervalle régulier","À chaque redémarrage de Windows","À chaque lancement de Veille","Manuellement uniquement"});
+            mode.Items.AddRange(new[]{"À intervalle régulier","À chaque redémarrage de Windows","À chaque lancement de Vigie","Manuellement uniquement"});
             var amount=new NumericUpDown{Left=363,Top=119,Width=85,Minimum=1,TextAlign=HorizontalAlignment.Right};
             var unit=new ComboBox{Name="Unite",Left=460,Top=119,Width=180,DropDownStyle=ComboBoxStyle.DropDownList};
             string[] units={"Minutes","Heures","Jours"};
@@ -399,9 +409,16 @@ partial class Games {
             var note=new Label{Left=18,Top=155,Width=625,Height=48};
             var find=new Button{Left=18,Top=210,Width=190,Height=34,Text="Rechercher maintenant"};
             var label=new Label{Left=222,Top=213,Width=418,Height=46};
-            var volumes=new Label{Left=18,Top=257,Width=622,Height=39,AutoEllipsis=true,ForeColor=Color.FromArgb(0,95,108)};
+            var drives=new Button{Name="Lecteurs",Left=18,Top=255,Width=190,Height=34,Text="Gérer les lecteurs…"};
+            var volumes=new Label{Left=222,Top=253,Width=418,Height=42,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,ForeColor=Color.FromArgb(0,95,108)};
+            volumes.TextChanged+=delegate{tips.SetToolTip(volumes,volumes.Text);};
+            form.Controls.Add(drives);
             form.Controls.Add(volumes);
             var pending=new CheckedListBox{Left=18,Top=300,Width=622,Height=110,HorizontalScrollbar=true,CheckOnClick=true,IntegralHeight=false};
+            var empty=new Label{Bounds=pending.Bounds,Text="Aucun nouveau titre à valider",TextAlign=ContentAlignment.MiddleCenter,
+                BackColor=Color.White,ForeColor=Color.FromArgb(65,86,109),BorderStyle=BorderStyle.FixedSingle};
+            form.Controls.Add(empty);
+            pending.AccessibleName="Nouveaux titres à valider";
             var block=new CheckBox{Name="BloquerWinG",Left=18,Top=418,Width=620,Height=30,
                 Text="Filtrer Win + G (Windows peut parfois quand même ouvrir la Game Bar)",Checked=BlockWinG};
             var after=new CheckBox{Name="FermerApresWinG",Left=18,Top=449,Width=620,Height=30,
@@ -448,20 +465,23 @@ partial class Games {
                     WinGStatus??(CloseAfterWinG?"Fermeture automatique active pendant 4 secondes après chaque appui.\nLes flux et les enregistrements peuvent être interrompus.":
                     "Fermeture automatique désactivée.\nPour les widgets déjà ouverts, utilise « "+GameBarControl.Caption+" ».");
                 amount.Enabled=unit.Enabled=Plan.Mode==SearchMode.Interval;
-                volumes.Text="Volumes.txt   •   "+Filter.Summary;
+                volumes.Text=Filter.Summary;
+                drives.Enabled=Scanning==null&&!Editing;
                 note.Text=(Plan.Mode==SearchMode.Manual?"Seul le bouton ci-dessous lance une recherche.":"Les recherches automatiques attendent la fin du jeu détecté.")+
                     "\nRéglages enregistrés immédiatement."+(LastSearch==DateTime.MinValue?"":"  Dernière recherche le "+LastSearch.ToLocalTime().ToString("dd/MM/yyyy à HH:mm")+".");
                 string state=Result;
                 if(state.Length==0){
-                    if(Plan.Mode==SearchMode.Manual)state="Recherche manuelle";
+                    if(!Filter.Active)state="Vérifie Volumes.txt avant de relancer la recherche.";
+                    else if(Plan.Mode==SearchMode.Manual)state="Recherche manuelle";
                     else if(Plan.Due(DateTime.UtcNow,LastSearch,searchedThisRun,SearchPlan.Uptime()))
                         state=Playing?"En attente de la fin du jeu":"Recherche prévue sous peu";
                     else if(Plan.Mode==SearchMode.Interval)state="Prochaine recherche le "+LastSearch.Add(Plan.Delay).ToLocalTime().ToString("dd/MM/yyyy à HH:mm");
-                    else state=Plan.Mode==SearchMode.Windows?"Au prochain redémarrage de Windows":"Au prochain lancement de Veille";
+                    else state=Plan.Mode==SearchMode.Windows?"Au prochain redémarrage de Windows":"Au prochain lancement de Vigie";
                 }
                 label.Text=paused()?"Surveillance suspendue":state;
                 find.Enabled=!paused()&&Scanning==null&&!Editing;
                 accept.Enabled=find.Enabled&&Pending.Count>0;
+                pending.Visible=Pending.Count>0;empty.Visible=Pending.Count==0;
                 if(pending.Items.Count!=Pending.Count||!pending.Items.Cast<FoundTitle>().SequenceEqual(Pending)){
                     pending.Items.Clear();pending.Items.AddRange(Pending.ToArray());
                 }
@@ -483,6 +503,21 @@ partial class Games {
                 finally{restoring=false;}
                 change(unit,EventArgs.Empty);
             };
+            drives.Click+=delegate{
+                if(Editing||Scanning!=null)return;
+                Editing=true;
+                try{
+                    var plan=DrivePlan.Read(Dir);
+                    using(var dialog=new DriveDialog(plan)){
+                        if(dialog.ShowDialog(form.TopLevelControl)==DialogResult.OK){
+                            Filter=dialog.Saved;Revision++;earliestSearch=0;
+                            Pending.RemoveAll(t=>t.Files.Any(path=>!Filter.Permits(path)));
+                            Result="Lecteurs enregistrés. La prochaine recherche utilisera ces règles.";
+                        }
+                    }
+                }catch(Exception ex){MessageBox.Show(form,"Lecteurs indisponibles. "+ex.Message,"Vigie pour Windows");}
+                finally{Editing=false;draw();}
+            };
             open.Click+=delegate{OpenReports();};find.Click+=delegate{StartSearch(true);draw();};
             accept.Click+=delegate{
                 var chosen=pending.CheckedItems.Cast<FoundTitle>().ToList();
@@ -490,9 +525,12 @@ partial class Games {
                 try{Include(chosen);Result=Pending.Count==0?"Sélection ajoutée":Pending.Count+(Pending.Count==1?" titre à valider":" titres à valider");draw();}
                 catch{MessageBox.Show(form,"Impossible d’enregistrer les nouveaux titres.");}
             };
-            form.CancelButton=close;draw();tick.Interval=600;tick.Tick+=delegate{if(!restoring&&!confirming)draw();};tick.Start();
-            if(verify==null)form.ShowDialog();else verify(form);
-        }
+            if(home==null)form.CancelButton=close;
+            else{close.Text="Accueil";close.DialogResult=DialogResult.None;close.Click+=delegate{home();};}
+            draw();
+            tick.Tick+=delegate{if(!restoring&&!confirming)draw();};
+            form.VisibleChanged+=delegate{tick.Enabled=form.Visible;if(form.Visible)draw();};
+            return form;
     }
 }
 }

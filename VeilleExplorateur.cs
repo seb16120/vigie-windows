@@ -1,4 +1,4 @@
-// Veille Explorateur - application locale WinForms pour le compte courant.
+// Vigie pour Windows - application locale WinForms pour le compte courant.
 // Compilation x64 .NET Framework. Aucun service, aucune élévation.
 using System;
 using System.IO;
@@ -61,7 +61,7 @@ static class Win {
         },IntPtr.Zero);
         return found || !ok;
     }
-    internal static string SafeRole(int id) {
+    internal static string SafeRole(int id,BrowserOwner owner) {
         // Read only the subtype and parent, never log any command line.
         using(var query=new ManagementObjectSearcher("SELECT CommandLine,ParentProcessId FROM Win32_Process WHERE ProcessId="+id))
         using(var rows=query.Get()){
@@ -69,8 +69,9 @@ static class Win {
                 string cmd=(string)row["CommandLine"]??"";
                 if(!IsUtil(cmd))return null;
                 int parent=Convert.ToInt32(row["ParentProcessId"]);
+                if(parent!=owner.Id)return null;
                 using(var p=Process.GetProcessById(parent))
-                if(p.SessionId==Session && IsEdge(p.MainModule.FileName))return "Dialogue Edge";
+                if(p.SessionId==Session && p.StartTime.ToFileTimeUtc()==owner.Born && IsEdge(p.MainModule.FileName))return "Dialogue Edge";
             }
         }return null;
     }
@@ -93,7 +94,9 @@ static class Chain {
             IntPtr a;
             if(NtQueryInformationThread(h,9,out a,IntPtr.Size,IntPtr.Zero)!=0)return "";
             using(var p=Process.GetProcessById(pid)){
-                if(p.SessionId!=Win.Session || (!Win.IsExplorer(p.MainModule.FileName)&&!Win.IsEdge(p.MainModule.FileName)))return "";
+                if(p.SessionId!=Win.Session)return "";
+                string path=p.MainModule.FileName;
+                if(!Win.IsExplorer(path)&&Browser.Identify(path)==null)return "";
                 foreach(ProcessModule m in p.Modules){
                     long offset=a.ToInt64()-m.BaseAddress.ToInt64();
                     if(offset>=0 && offset<m.ModuleMemorySize)return " ["+m.ModuleName+"]";
@@ -127,8 +130,12 @@ static class Chain {
 }
 class Watch {
     internal IntPtr H; internal int Id; internal uint Tid; internal long Born;
-    internal string Role; internal bool IsFolder; internal bool IsDialog;
-    internal string Key{get{return H+"-"+Id+"-"+Tid+"-"+Born;}}
+    internal string ShellRole; internal bool IsFolder;
+    internal BrowserWindow Web;
+    internal string Role{get{return Web==null?ShellRole:Web.Role;}}
+    internal string App{get{return Web==null?"explorer.exe":Web.App.Exe;}}
+    internal string Key{get{return H+"-"+Id+"-"+Tid+"-"+Born+"-"+Role+
+        (Web!=null&&Web.Owner!=null?"-"+Web.Owner.Key:"");}}
     internal static List<Watch> Scan(bool hungOnly){
         var result=new List<Watch>();int shell=Win.Desktop, tray=Win.Tray;
         if(!Win.EnumWindows(delegate(IntPtr h,IntPtr unused){
@@ -137,18 +144,25 @@ class Watch {
                 bool folder=c=="CabinetWClass"||c=="ExploreWClass";
                 bool desk=c=="Shell_TrayWnd" || h==Win.GetShellWindow();
                 bool dialog=c=="#32770";
-                if(!folder&&!desk&&!dialog&&c!="Chrome_WidgetWin_1")return true;
+                if(!folder&&!desk&&!dialog&&!Browser.MainClass(c))return true;
                 if(!desk&&!Win.IsWindowVisible(h))return true;
                 if(hungOnly&&!Win.IsHungAppWindow(h))return true;
                 int id;uint tid=Win.GetWindowThreadProcessId(h,out id);
                 if(id==0||tid==0)return true;
                 using(var p=Process.GetProcessById(id)){
-                    if(p.SessionId!=Win.Session || (p.ProcessName!="msedge"&&p.ProcessName!="explorer"))return true;
+                    if(p.SessionId!=Win.Session)return true;
+                    string name=p.ProcessName+".exe";
+                    if(Browser.NameFor(name)==null&&!String.Equals(name,"explorer.exe",StringComparison.OrdinalIgnoreCase)&&
+                        !(dialog&&String.Equals(name,"dllhost.exe",StringComparison.OrdinalIgnoreCase)))return true;
                     string path=p.MainModule.FileName;
-                    bool ex=Win.IsExplorer(path),edge=Win.IsEdge(path);
-                    if(!(ex&&(folder||desk||dialog)) && !(edge&&(dialog||c=="Chrome_WidgetWin_1")))return true;
-                    string role=edge?(dialog?"Boîte Edge":"Edge"):(folder?"Dossier":(dialog?"Dialogue Explorateur":"Bureau"));
-                    result.Add(new Watch{H=h,Id=id,Tid=tid,Born=p.StartTime.ToFileTimeUtc(),Role=role,IsDialog=dialog&&edge,IsFolder=folder&&ex&&id!=shell&&id!=tray});
+                    var web=BrowserWindow.Read(h,path,c);
+                    if(web==null&&!(Win.IsExplorer(path)&&(folder||desk||dialog)))return true;
+                    long born=p.StartTime.ToFileTimeUtc();
+                    int current;
+                    if(p.HasExited||Win.GetWindowThreadProcessId(h,out current)!=tid||current!=id)return true;
+                    result.Add(new Watch{H=h,Id=id,Tid=tid,Born=born,Web=web,
+                        ShellRole=folder?"Dossier":(dialog?"Dialogue Explorateur":"Bureau"),
+                        IsFolder=web==null&&folder&&id!=shell&&id!=tray});
                 }
             }catch(Exception){}
             return true;
@@ -176,10 +190,11 @@ class Incident {
 
 }
 class Guard : ApplicationContext {
-    const string Title="Veille Explorateur 1.6.7";
+    const string Title="Vigie pour Windows 1.9.0";
     readonly Games games=new Games(Dir,Log);
     readonly ToolStripMenuItem gameItem=new ToolStripMenuItem("Jeux et incidents…");
-    GameView view;
+    MainView view;
+    RegisteredWaitHandle reopen;
     static readonly string Dir=AppDomain.CurrentDomain.BaseDirectory;
     static readonly string LogPath=Path.Combine(Dir,"Journal.log");
     static readonly object LogLock=new object();
@@ -222,27 +237,50 @@ class Guard : ApplicationContext {
         if(games.SuppressNotifications)return;
         icon.ShowBalloonTip(7000,Title,msg,ToolTipIcon.Info);
     }
-    void Display(string text){
+    void Display(string text,bool waiting=false){
         state.Text=text;string tip=Title+" • "+text;
         if(tip.Length>63)tip=tip.Substring(0,63);
         if(icon.Text!=tip)icon.Text=tip;
+        if(view!=null&&!view.IsDisposed)view.Sync(text,recover.Enabled,locked||ending||waiting);
+    }
+    void TogglePause(){
+        paused=!paused;events.Clear();recover.Enabled=false;policy.Reset(clock.ElapsedMilliseconds);
+        games.Reset();gameItem.Text="Jeux et incidents…";
+        pause.Text=paused?"Reprendre la surveillance":"Suspendre la surveillance";
+        Display(paused?"En pause":"Surveillance active");Log(state.Text);
+    }
+    void OpenView(MainView.Page page){
+        if(ending)return;
+        if(view==null||view.IsDisposed){
+            view=new MainView(games,()=>paused,Tick,TogglePause,Review,
+                ()=>ShowFile("Journal.log"),()=>ShowFile("Guide.txt"),()=>Watch.Scan(false));
+            view.Icon=icon.Icon;
+            view.FormClosed+=delegate{view=null;};
+        }
+        view.Sync(state.Text,recover.Enabled,locked||!Win.Active(),false);
+        view.OpenPage(page);
     }
     void ShowFile(string name){
         try{Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+Path.Combine(Dir,name)+"\""){UseShellExecute=false});}
         catch{MessageBox.Show("Fichier local : "+Path.Combine(Dir,name),Title);}
     }
-    internal Guard(){
+    internal Guard(EventWaitHandle request){
         state.Enabled=false; recover.Enabled=false;
         menu.Items.Add(state);
+        menu.Items.Add("Ouvrir Vigie…",null,delegate{OpenView(MainView.Page.Home);});
         var separation=new ToolStripMenuItem("Dossiers"){Enabled=false};
         menu.Items.Add(separation);
+        var browsers=new ToolStripMenuItem("Navigateurs");
+        menu.Items.Add(browsers);
         menu.Opening+=delegate{
-            if(paused){separation.Text="Dossiers • suivi suspendu";return;}
+            if(paused){separation.Text="Dossiers • suivi suspendu";BrowserWindow.FillMenu(browsers,Enumerable.Empty<Watch>(),"suivi suspendu");return;}
             try{
-                var open=Watch.Scan(false).Where(w=>w.Role=="Dossier").ToList();
+                var windows=Watch.Scan(false);
+                BrowserWindow.FillMenu(browsers,windows);
+                var open=windows.Where(w=>w.Role=="Dossier").ToList();
                 int count=open.Count(w=>w.IsFolder);
                 separation.Text=open.Count==0?"Dossiers • aucune fenêtre":("Dossiers isolés du Bureau • "+count+" / "+open.Count);
-            }catch{separation.Text="Dossiers • état indisponible";}
+            }catch{separation.Text="Dossiers • état indisponible";BrowserWindow.FillMenu(browsers,Enumerable.Empty<Watch>(),"état indisponible");}
         };
         menu.Items.Add(recover);
         recover.Click+=delegate{Review();};
@@ -253,37 +291,33 @@ class Guard : ApplicationContext {
         menu.Items.Add(stutter);
         menu.Items.Add(GameBarControl.Caption,null,delegate{GameBarControl.Ask(null,Log,()=>games.Filtering);});
         menu.Opening+=delegate{games.FillStutters(stutter,paused);};
-        gameItem.Click+=delegate{
-            if(view==null||view.IsDisposed)view=new GameView(games,Tick,delegate{return paused;});
-            view.Show();view.WindowState=FormWindowState.Normal;view.Activate();
-        };
+        gameItem.Click+=delegate{OpenView(MainView.Page.Games);};
         menu.Items.Add("Fiabilité Windows",null,delegate{GameView.Reliability();});
         menu.Items.Add("Rapports Markdown",null,delegate{games.OpenReports();});
         var prefs=new ToolStripMenuItem("Paramètres du logiciel…");
-        prefs.Click+=delegate{games.Preferences(delegate{return paused;});};
+        prefs.Click+=delegate{OpenView(MainView.Page.Settings);};
         menu.Items.Add(prefs);
         menu.Opening+=delegate{prefs.Text="Paramètres du logiciel…"+(games.Pending.Count==0?"":" ("+games.Pending.Count+" à valider)");};
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Mode d’emploi et retrait",null,delegate{ShowFile("Guide.txt");});
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(pause);
-        pause.Click+=delegate{
-            paused=!paused;events.Clear();recover.Enabled=false;policy.Reset(clock.ElapsedMilliseconds);
-            games.Reset();gameItem.Text="Jeux et incidents…";
-            pause.Text=paused?"Reprendre la surveillance":"Suspendre la surveillance";
-            Display(paused?"En pause":"Surveillance active");Log(state.Text);
-        };
+        pause.Click+=delegate{TogglePause();};
         menu.Items.Add("Quitter pour cette session",null,delegate{ExitThread();});
         icon.Icon=FolderIcon(); icon.ContextMenuStrip=menu;
-        icon.DoubleClick+=delegate{if(recover.Enabled)Review();else ShowFile("Journal.log");};
+        icon.DoubleClick+=delegate{if(recover.Enabled)Review();else OpenView(MainView.Page.Home);};
         icon.BalloonTipClicked+=delegate{if(recover.Enabled)Review();};
         Display("Surveillance active");icon.Visible=true;
         SystemEvents.SessionEnding+=Ending;
         SystemEvents.SessionSwitch+=Switched;
         timer.Interval=5000;timer.Tick+=delegate{Tick();};timer.Start();
-        Log("Démarrage 1.6.7. Bureau PID "+Win.Desktop+", barre des tâches PID "+Win.Tray+".");
+        Log("Démarrage 1.9.0. Bureau PID "+Win.Desktop+", barre des tâches PID "+Win.Tray+".");
         Log("Découverte • "+games.Filter.Summary);
         games.StartWinG();
+        var ui=SynchronizationContext.Current??new WindowsFormsSynchronizationContext();
+        reopen=ThreadPool.RegisterWaitForSingleObject(request,delegate{
+            if(!ending)ui.Post(delegate{if(!ending&&!busy&&!locked)OpenView(MainView.Page.Home);},null);
+        },null,Timeout.Infinite,false);
         Tick();
     }
     void Ending(object sender,SessionEndingEventArgs args){ending=true;}
@@ -294,7 +328,9 @@ class Guard : ApplicationContext {
     }
     protected override void ExitThreadCore(){
         ending=true;timer.Stop();SystemEvents.SessionEnding-=Ending;icon.Visible=false;
-        games.Dispose();if(view!=null&&!view.IsDisposed)view.Close();
+        if(reopen!=null)reopen.Unregister(null);
+        if(view!=null&&!view.IsDisposed)view.Close();
+        games.Dispose();
         SystemEvents.SessionSwitch-=Switched;
         Icon pic=icon.Icon;icon.Dispose();pic.Dispose();timer.Dispose();menu.Dispose();Log("Arrêt de la surveillance.");base.ExitThreadCore();
     }
@@ -304,7 +340,8 @@ class Guard : ApplicationContext {
         using(var p=Process.GetProcessById(id)){
             if(p.SessionId!=Win.Session||p.StartTime.ToFileTimeUtc()!=w.Born)return false;
             if(w.IsFolder)return Win.IsExplorer(p.MainModule.FileName)&& !Win.Dialog(id);
-            if(w.IsDialog)return Win.IsEdge(p.MainModule.FileName)&&Win.SafeRole(id)!=null;
+            if(w.Web!=null&&w.Web.Dialog&&Win.IsEdge(p.MainModule.FileName)&&Win.Class(w.H)=="#32770")
+                return w.Web.EdgeCandidate(id,w.Born,BrowserOwner.Read(w.H))&&Win.SafeRole(id,w.Web.Owner)!=null;
         }return false;
     }
     void Probe(object obj){
@@ -312,7 +349,7 @@ class Guard : ApplicationContext {
         try{
             HashSet<int> ids;
             string detail=Chain.Read(w.Tid,out ids);
-            if(!ending&&games.Reports)games.ShellDelay(w.Role,detail);
+            if(!ending&&games.Reports)games.ShellDelay(w,detail);
             Log(w.Role+" : "+detail+" (module de départ entre crochets, causalité non établie).");
             if(CanRecover(w))e.ActionRole=w.IsFolder?"Fenêtres de dossiers":"Dialogue Edge";
         }catch(Exception ex){Log("Diagnostic limité : "+ex.GetType().Name);}
@@ -324,7 +361,8 @@ class Guard : ApplicationContext {
         try{
             var entry=events.Values.Where(x=>x.Reported&&x.ActionRole!=null).OrderBy(x=>x.Since).FirstOrDefault();
             if(entry==null){
-                MessageBox.Show("Diagnostic en cours ou aucune fermeture ciblée sûre. Le Bureau et le navigateur principal sont protégés. Consulter le journal pour les détails.",Title);
+                var observed=events.Values.Where(x=>x.Reported&&x.Item.Web!=null).Select(x=>x.Item.Role).Distinct();
+                MessageBox.Show(String.Join("\n",observed.Concat(new[]{"Diagnostic en cours ou aucune fermeture ciblée sûre. Le Bureau et les navigateurs principaux sont protégés. Consulter le journal pour les détails."})),Title);
                 return;
             }
             var w=entry.Item;
@@ -352,7 +390,7 @@ class Guard : ApplicationContext {
             if(!active||locked||resetRequested||now-lastTick>20000){
                 resetRequested=false;
                 games.Reset();
-                policy.Reset(now);events.Clear();recover.Enabled=false;lastTick=now;Display("En attente de session active");return;
+                policy.Reset(now);events.Clear();recover.Enabled=false;lastTick=now;Display("En attente de session active",true);return;
             }
             lastTick=now;
             try{
@@ -385,7 +423,7 @@ class Guard : ApplicationContext {
                     e.Reported=true;
                     Log(w.Role+" sans réponse persistante. PID "+w.Id+" TID "+w.Tid);
                     ThreadPool.QueueUserWorkItem(Probe,e);
-                    if(first)Notify("Blocage prolongé détecté. Double-clique sur l’icône pour examiner les options.");
+                    if(first)Notify(w.Role+" sans réponse. Double-clique sur l’icône pour examiner les options.");
                 }
             }
             foreach(string k in events.Keys.Where(k=>!live.Contains(k)).ToList()){
@@ -431,11 +469,12 @@ class Guard : ApplicationContext {
             return 2;
         }
         bool first;
+        using(var request=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Vigie-Open-17C20986"))
         using(var single=new Mutex(true,@"Local\VeilleExplorateur-17C20986",out first)){
-            if(!first)return 0;
+            if(!first){request.Set();return 0;}
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new Guard());GC.KeepAlive(single);
+            Application.Run(new Guard(request));GC.KeepAlive(single);
         }return 0;
     }
 }

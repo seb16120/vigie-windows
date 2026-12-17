@@ -6,7 +6,7 @@ if (!(Test-Path -LiteralPath $build)) {
     New-Item -ItemType Directory -Path $build | Out-Null
 }
 $program = Join-Path $build 'VeilleExplorateur.exe'
-$files = foreach ($file in 'VeilleExplorateur.cs','Jeux.cs','Superpositions.cs','GameBar.cs','FiltreWinG.cs','Bibliotheques.cs','Volumes.cs') { Join-Path $PSScriptRoot $file }
+$files = foreach ($file in 'VeilleExplorateur.cs','Interface.cs','Conseils.cs','Lecteurs.cs','Navigateurs.cs','Jeux.cs','Superpositions.cs','GameBar.cs','FiltreWinG.cs','Bibliotheques.cs','Volumes.cs') { Join-Path $PSScriptRoot $file }
 $flags = @('/nologo','/codepage:65001','/platform:x64','/optimize+','/r:System.Management.dll',
            '/r:System.Windows.Forms.dll','/r:System.Drawing.dll','/r:System.Xml.Linq.dll','/r:System.Web.Extensions.dll')
 & $compiler @flags /target:winexe "/out:$program" @files

@@ -127,9 +127,8 @@ sealed class Volumes {
             return parsed.Permits(dir)?parsed:new Volumes();
         }catch(Exception){return new Volumes();}
     }
-    internal static Volumes Parse(IEnumerable<string> lines,List<VolumeId> ids){
+    internal static List<VolumeId> Rules(IEnumerable<string> lines){
         var rules=new List<VolumeId>();
-        var result=new Volumes();
         foreach(string raw in lines){
             string line=raw.Trim();
             if(line==""||line.StartsWith("#"))continue;
@@ -137,9 +136,18 @@ sealed class Volumes {
             Guid guid;
             if(f.Length!=5||(f[0]!="+"&&f[0]!="-")||!Regex.IsMatch(f[1],"^[A-Z]:$")||
                !Guid.TryParseExact(f[2],"D",out guid)||guid==Guid.Empty||
-               !Regex.IsMatch(f[3],"^[0-9A-F]{64}$")||!Regex.IsMatch(f[4],"^[0-9A-F]{64}$"))return new Volumes();
+               !Regex.IsMatch(f[3],"^[0-9A-F]{64}$")||!Regex.IsMatch(f[4],"^[0-9A-F]{64}$"))return null;
             rules.Add(new VolumeId{Letter=f[1],Volume=guid.ToString("D"),Partition=f[3],Disk=f[4],Denied=f[0]=="-"});
         }
+        return rules;
+    }
+    internal bool VerifiedDirectory(string dir){
+        using(var handle=Open(dir,true))return handle!=null;
+    }
+    internal static Volumes Parse(IEnumerable<string> lines,List<VolumeId> ids){
+        var rules=Rules(lines);
+        var result=new Volumes();
+        if(rules==null)return result;
         var blocked=rules.Where(r=>r.Denied).ToList();
         foreach(var id in ids){
             if(blocked.Any(r=>r.Conflicts(id)))continue;

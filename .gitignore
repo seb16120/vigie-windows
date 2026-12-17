@@ -2,6 +2,7 @@
 /*
 !/.gitignore
 !/README.md
+!/SOUTENIR.md
 !/COPILOT_COLLABORATION.md
 !/PROJECT-CONTEXT/
 /PROJECT-CONTEXT/*
@@ -13,6 +14,10 @@
 !/Guide.txt
 !/Construire.ps1
 !/VeilleExplorateur.cs
+!/Navigateurs.cs
+!/Interface.cs
+!/Conseils.cs
+!/Lecteurs.cs
 !/Jeux.cs
 !/Superpositions.cs
 !/GameBar.cs

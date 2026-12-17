@@ -1,12 +1,16 @@
 # Contexte du projet UT
 
-Le dépôt de référence est [seb16120/vigie-windows](https://github.com/seb16120/vigie-windows), branche `main`. Vigie 1.6.7 conserve le nom Veille Explorateur dans l’interface et dans le nom du programme. La version distribuable fonctionne depuis un dossier personnel accessible en écriture sur Windows 11 x64.
+Le dépôt de référence est [seb16120/vigie-windows](https://github.com/seb16120/vigie-windows), branche `main`. Vigie 1.9.0 affiche Vigie pour Windows et conserve le nom de fichier VeilleExplorateur.exe. La version distribuable fonctionne depuis un dossier personnel accessible en écriture sur Windows 11 x64.
 
 Au début d’une reprise, consulter [la passation](PASSATION.md), [les rôles](AGENTS.md), les décisions et les missions. Les décisions validées les plus récentes déterminent le périmètre. Vérifier le comportement dans les sources et les tests avant d’actualiser le guide. En cas de divergence, la signaler au mainteneur.
 
 | Fichier | Responsabilité |
 |---|---|
 | VeilleExplorateur.cs | Zone de notification, observation des fenêtres et récupération |
+| Interface.cs | Fenêtre à onglets et accès aux vues |
+| Lecteurs.cs | Édition locale des règles de découverte et sauvegarde |
+| Conseils.cs | Indices, confiance, essais réversibles et affichage des conseils |
+| Navigateurs.cs | Navigateurs reconnus, propriétaire des dialogues et menu des fenêtres |
 | Jeux.cs | Suivi des jeux, événements Windows, règles par titre |
 | Superpositions.cs | Historique temporaire, saccades et estimation de cadence LoL |
 | GameBar.cs | Vérification des trois composants Microsoft, arrêt manuel et fermeture facultative des nouvelles instances |

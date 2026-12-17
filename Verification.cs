@@ -182,7 +182,7 @@ class Verification {
             File.WriteAllText(Path.Combine(b,"Second.exe"),"test data");
             again.Consider("Test","Second",b);g.Scanning=System.Threading.Tasks.Task.FromResult(again);
             g.Discover(100);Check(g.Count==2&&g.Tracks("Second.exe")&&g.KindOf("Essai.exe")=="Playtest","Auto et préférences conservées");
-            g.ShellDelay("Boîte Edge","Simulation → attente [test.dll]");
+            g.ShellDelay(new Watch{Web=BrowserWindow.Classify(Browser.Identify(Win.Edge),"#32770",null,false)},"Simulation → attente [test.dll]");
             g.Poll(200);
             Check(Directory.GetFiles(g.ReportDir,"*.md").Any(x=>File.ReadAllText(x).Contains("Simulation → attente")),"Rapport Edge");
         }
@@ -409,12 +409,214 @@ class Verification {
         }
         Console.WriteLine("OK 1.6.4 - superpositions, saccades, cadence LoL, confidentialité, exclusions, pause, historique.");
     }
+    static void CheckBrowsers(string dir){
+        Directory.CreateDirectory(dir);LocalTestVolume(dir);
+        string pf=Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        string chrome=Path.Combine(pf,@"Google\Chrome\Application\chrome.exe");
+        string firefox=Path.Combine(pf,@"Mozilla Firefox\firefox.exe");
+        string gx=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"Programs\Opera GX\132.0.1.0\opera.exe");
+        var paths=new[]{Win.Edge,chrome,firefox,gx,Path.Combine(pf,@"Opera\opera.exe"),
+            Path.Combine(pf,@"BraveSoftware\Brave-Browser\Application\brave.exe"),
+            Path.Combine(pf,@"Vivaldi\Application\vivaldi.exe"),Path.Combine(pf,@"AVAST Software\Browser\Application\AvastBrowser.exe")};
+        Check(paths.Select(path=>Browser.Identify(path).Name).Distinct().Count()==8,"Huit navigateurs, dont Opera GX");
+        var opera=new GameEvent{App="opera.exe",BrowserName="Opera",Kind=GameEvent.Crash,Source="Windows 1001",Record=1,At=DateTime.UtcNow};
+        Check(!opera.Same(new GameEvent{App=opera.App,BrowserName="Opera GX",Kind=opera.Kind,Source="Windows 1000",Record=2,At=opera.At}),"Deux éditions d’Opera distinctes");
+        Check(Browser.Identify(chrome.ToUpperInvariant())==Browser.Identify(chrome)&&
+            Browser.Identify(Path.Combine(dir,"chrome.exe"))==null&&Browser.Identify(gx.Replace("132.0.1.0","inconnu"))==null,
+            "Casse et refus des chemins étrangers");
+        Func<string,long,BrowserOwner> owner=(path,born)=>BrowserOwner.Resolve((IntPtr)101,17,5,born,Win.Session,path,Browser.Chromium);
+        var edgeOwner=owner(Win.Edge,12);
+        var chromeOwner=BrowserOwner.Resolve((IntPtr)102,18,6,14,Win.Session,chrome,Browser.Chromium);
+        Check(edgeOwner!=null&&chromeOwner!=null&&owner(firefox,10)==null&&
+            BrowserOwner.Resolve((IntPtr)99,18,6,1,Win.Session+1,chrome,Browser.Chromium)==null&&
+            BrowserOwner.Resolve(IntPtr.Zero,18,6,1,Win.Session,chrome,Browser.Chromium)==null,"Session, classe et propriétaire absent");
+        var edge=BrowserWindow.Classify(Browser.Identify(Win.Edge),"#32770",edgeOwner,true);
+        var other=BrowserWindow.Classify(Browser.Identify(chrome),"#32770",chromeOwner,true);
+        var orphan=BrowserWindow.Classify(Browser.Identify(Win.Edge),"#32770",null,true);
+        var conflict=BrowserWindow.Classify(Browser.Identify(Win.Edge),"#32770",chromeOwner,true);
+        var main=BrowserWindow.Classify(Browser.Identify(Win.Edge),Browser.Chromium,null,false);
+        var ff=BrowserWindow.Classify(Browser.Identify(firefox),Browser.Mozilla,null,false);
+        Check(ff.App.Exe=="firefox.exe"&&!ff.Dialog&&BrowserWindow.Classify(null,Browser.Chromium,null,false)==null&&
+            BrowserWindow.Classify(null,"#32770",chromeOwner,true).App==other.App,"Classe partagée insuffisante, hébergement système");
+        Check(BrowserWindow.SaveCaption("Enregistrer sous")&&BrowserWindow.SaveCaption("Save As...")&&
+            !BrowserWindow.SaveCaption("Ouvrir")&&!BrowserWindow.SaveCaption("Enregistrer sous · fichier-secret.png"),"Légendes exactes");
+        Check(edge.EdgeCandidate(20,15,edgeOwner)&&!edge.EdgeCandidate(17,12,edgeOwner)&&
+            !edge.EdgeCandidate(20,15,null)&&!edge.EdgeCandidate(20,15,owner(Win.Edge,13))&&
+            !edge.EdgeCandidate(20,15,chromeOwner)&&!other.EdgeCandidate(21,16,chromeOwner)&&
+            !main.EdgeCandidate(20,15,edgeOwner)&&!orphan.EdgeCandidate(20,15,edgeOwner)&&
+            !conflict.EdgeCandidate(20,15,edgeOwner)&&conflict.Role.Contains("non confirmé"),
+            "Seul un auxiliaire Edge distinct avec propriétaire stable peut poursuivre les vérifications");
+        var a=new Watch{Web=edge,H=(IntPtr)7,Id=20,Tid=7,Born=15};
+        var b=new Watch{Web=other,H=(IntPtr)8,Id=21,Tid=8,Born=16};
+        var replacement=new Watch{Web=BrowserWindow.Classify(edge.App,"#32770",owner(Win.Edge,13),true),H=a.H,Id=a.Id,Tid=a.Tid,Born=a.Born};
+        Check(a.Key!=replacement.Key,"Réutilisation du PID propriétaire");
+        using(var menu=new ToolStripMenuItem()){
+            BrowserWindow.FillMenu(menu,new[]{a,b,new Watch{Web=main},new Watch{Web=ff},new Watch{ShellRole="Dossier"}});
+            Check(menu.Enabled&&menu.DropDownItems.Count==4&&menu.DropDownItems.Cast<ToolStripItem>().Any(item=>item.Text.Contains("Enregistrer sous • Google Chrome")),"Menu simultané");
+            BrowserWindow.FillMenu(menu,new Watch[0],"suivi suspendu");
+            Check(!menu.Enabled&&menu.DropDownItems.Count==0,"Aucune ligne périmée");
+        }
+        using(var g=new Games(dir,Console.WriteLine)){
+            g.ShellDelay(a,"Simulation A");g.ShellDelay(b,"Simulation B");g.Poll(100);
+            var files=Directory.GetFiles(g.ReportDir,"*.md").Select(File.ReadAllText).ToArray();
+            Check(files.Length==2&&files.Any(x=>x.Contains("Enregistrer sous • Microsoft Edge")&&x.Contains("msedge.exe")&&x.Contains("Simulation A"))&&
+                files.Any(x=>x.Contains("Enregistrer sous • Google Chrome")&&x.Contains("chrome.exe")&&x.Contains("Simulation B"))&&
+                files.All(x=>!x.Contains("explorer.exe")&&!x.Contains(pf)&&!x.Contains(dir))&&g.Rows.Count==0,"Rapports distincts sans chemin ni mélange avec les jeux");
+            string data="<Event><Data Name='AppName'>firefox.exe</Data><Data Name='AppPath'>"+System.Security.SecurityElement.Escape(firefox)+"</Data></Event>";
+            var e=GameEvent.Parse(1002,"Application Hang",data,DateTime.UtcNow,99);
+            Check(e.BrowserName=="Mozilla Firefox"&&!g.Add(e)&&File.ReadAllText(e.ReportPath).Contains("Mozilla Firefox"),"Blocage Windows navigateur");
+            Check(GameEvent.Parse(1002,"Application Hang",data.Replace("Mozilla Firefox","Autre"),DateTime.UtcNow,100)==null,"Exécutable homonyme");
+            g.Options(true,false);g.ShellDelay(b,"Ignoré");g.Poll(200);
+            Check(Directory.GetFiles(g.ReportDir,"*.md").Length==3&&g.Rows.Count==0,"Rapports désactivés et historique de jeu intact");
+        }
+        Console.WriteLine("OK 1.7.0 - navigateurs, dialogues simultanés, propriétaire incertain ou réutilisé, protection Edge, menu et rapports.");
+    }
+    static void CheckView(string dir){
+        Directory.CreateDirectory(dir);
+        var app=Browser.Identify(Win.Edge);
+        var main=BrowserWindow.Classify(app,Browser.Chromium,null,false);
+        var windows=new List<Watch>{new Watch{Web=main},new Watch{Web=main},
+            new Watch{Web=BrowserWindow.Classify(app,"#32770",null,true)},
+            new Watch{ShellRole="Dossier",IsFolder=true},new Watch{ShellRole="Dossier"}};
+        bool paused=false,fail=false;
+        int scans=0,reviews=0;
+        using(var g=new Games(dir,Console.WriteLine)){
+            Func<MainView> create=()=>new MainView(g,()=>paused,delegate{},()=>paused=!paused,
+                ()=>reviews++,delegate{},delegate{},delegate{scans++;if(fail)throw new InvalidOperationException();return windows;});
+            using(var f=create()){
+                f.Sync("Surveillance active",false,false);Open(f);
+                var tabs=f.Controls.OfType<TabControl>().Single();
+                Action<string> capture=name=>{
+                    Application.DoEvents();
+                    using(var bitmap=new Bitmap(tabs.Width,tabs.Height)){
+                        tabs.DrawToBitmap(bitmap,new Rectangle(Point.Empty,bitmap.Size));
+                        bitmap.Save(Path.Combine(dir,name+".png"),System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                };
+                f.OpenPage(MainView.Page.Home);
+                Check(tabs.TabPages.Count==5&&tabs.SelectedIndex==0,"Accueil");
+                var cards=tabs.SelectedTab.Controls[0].Controls.OfType<TableLayoutPanel>().ToArray();
+                var commands=cards.SelectMany(c=>c.Controls.OfType<Button>()).ToArray();
+                Check(cards[1].Controls.OfType<Label>().Any(l=>l.Text.Contains("1 sur 2"))&&!commands[1].Enabled,"Dossiers et examen");
+                capture("Accueil");
+                f.Sync("Blocage détecté",true,false);commands[1].PerformClick();
+                Check(reviews==1,"Examen sur demande");
+                commands[0].PerformClick();int before=scans;
+                f.Sync("En pause",false,false);
+                commands[2].PerformClick();
+                var list=tabs.SelectedTab.Controls[0].Controls.OfType<ListView>().Single();
+                Check(paused&&list.Items.Count==0&&before==scans,"Pause sans lecture ni résultat périmé");
+                paused=false;f.Sync("Surveillance active",false,false);
+                Check(list.Items.Count==1&&String.Join("|",list.Items[0].SubItems.Cast<ListViewItem.ListViewSubItem>().Select(s=>s.Text))==
+                    "Microsoft Edge|2|1|0|1","Fenêtres et dialogues distincts");
+                capture("Navigateurs");
+                fail=true;f.Sync("Surveillance active",false,false);fail=false;
+                Check(list.Items.Count==0,"Résultats retirés si lecture impossible");
+                f.OpenPage(MainView.Page.Games);
+                var game=tabs.SelectedTab.Controls.OfType<GameView>().Single();
+                var links=game.Controls[0].Controls.OfType<FlowLayoutPanel>().SelectMany(p=>p.Controls.OfType<Button>());
+                capture("Jeux");
+                links.Single(b=>b.Text=="Paramètres du logiciel").PerformClick();
+                var settings=tabs.SelectedTab.Controls.OfType<Form>().Single();
+                Check(tabs.SelectedIndex==3&&settings.Controls["BloquerWinG"].Visible&&!game.Visible,"Préférences intégrées");
+                Check(settings.Controls.OfType<Label>().Any(l=>l.Visible&&l.Text.Contains("Aucun nouveau titre"))&&
+                    !settings.Controls.OfType<Label>().Any(l=>l.Text.Contains("prévue sous peu")),"Aucun titre à valider, volumes à vérifier");
+                Check(settings.Controls["Lecteurs"].Enabled,"Gérer les lecteurs");
+                capture("Parametres");
+                f.OpenPage(MainView.Page.Advice);
+                Check(tabs.SelectedTab.Controls[0] is AdviceView,"Accès aux conseils");
+                capture("Conseils");
+                f.OpenPage(MainView.Page.Settings);
+                before=scans;f.Sync("Surveillance active",false,false);
+                Check(scans==before,"Pas de lecture des fenêtres dans les paramètres");
+                f.Size=f.MinimumSize;Application.DoEvents();
+                Check(tabs.SelectedTab.VerticalScroll.Visible,"Défilement des réglages sur petit écran");
+                settings.Controls.OfType<Button>().Single(b=>b.Text=="Accueil").PerformClick();
+                Check(tabs.SelectedIndex==0,"Retour à l’accueil");
+                f.OpenPage(MainView.Page.Games);
+                Check(game==tabs.SelectedTab.Controls[0]&&game.Visible,"Réutilisation du même onglet");
+                f.Close();
+                Check(f.IsDisposed&&game.IsDisposed&&settings.IsDisposed,"Fermeture de la fenêtre et de ses vues");
+            }
+            using(var other=create()){
+                other.ShowInTaskbar=false;other.StartPosition=FormStartPosition.Manual;other.Location=new Point(-23000,-23000);
+                other.OpenPage(MainView.Page.Settings);
+                Check(other.Controls.OfType<TabControl>().Single().SelectedIndex==3,"Réouverture directe");
+                other.Close();
+            }
+        }
+        Console.WriteLine("OK 1.8.0 - onglets, compteurs, pause, alerte, accès directs, défilement, fermeture et réouverture.");
+    }
+    static void CheckAdvice(string dir){
+        Directory.CreateDirectory(dir);
+        var plan=DrivePlan.Read(dir);
+        var local=plan.Ids.Single(id=>id.Letter==plan.Home);
+        var choices=plan.Choices.ToArray();
+        Check(choices.Count(c=>c==DrivePlan.Allow)==1,"Nouvelle installation, seul le lecteur de Vigie proposé");
+        using(var dialog=new DriveDialog(plan)){
+            Open(dialog);
+            Check(dialog.Controls[0].Controls.OfType<DataGridView>().Single().Rows.Count==choices.Length,"Liste de lecteurs");
+            dialog.Close();
+        }
+        var config=Path.Combine(dir,"Volumes.txt");
+        Check(!File.Exists(config),"Annulation sans écriture");
+        var first=plan.Save(choices);
+        Check(first.Active&&first.Permits(dir),"Création locale");
+        bool stale=false;try{plan.Save(choices);}catch(IOException){stale=true;}
+        Check(stale,"Refus de remplacer des règles modifiées");
+        string initial=File.ReadAllText(config);
+        var second=DrivePlan.Read(dir);second.Save(second.Choices);
+        Check(File.ReadAllText(Directory.GetFiles(dir,"*.bak").Single())==initial,"Sauvegarde des règles");
+        var other=new VolumeId{Letter="X:",Volume=Guid.NewGuid().ToString(),Partition=new string('A',64),Disk=new string('B',64),Model="Exemple"};
+        var sibling=new VolumeId{Letter="Y:",Volume=Guid.NewGuid().ToString(),Partition=new string('D',64),Disk=other.Disk,Model="Exemple"};
+        var sampleLocal=new VolumeId{Letter=local.Letter,Volume=local.Volume,Disk=local.Disk,Partition=local.Partition,Model="Disque système"};
+        var ids=new List<VolumeId>{sampleLocal,other,sibling};
+        var fixture=new DrivePlan(dir,ids,initial+other.Rule(true)+"\n# exemple");
+        var deny=fixture.Build(fixture.Choices);
+        Check(deny.Contains("# exemple")&&deny.Contains(other.Rule(true))&&!Volumes.Parse(deny,ids).Permits(@"X:\Jeux"),"Exclusion conservée");
+        var offline=new DrivePlan(dir,new List<VolumeId>{local},String.Join("\n",deny));
+        Check(offline.Build(offline.Choices).Contains(other.Rule(true)),"Support absent conservé");
+        bool conflict=false;
+        try{fixture.Build(new[]{DrivePlan.Allow,DrivePlan.Deny,DrivePlan.Allow});}catch(InvalidOperationException){conflict=true;}
+        Check(conflict,"Exclusion du disque prioritaire");
+        var grant=Volumes.Parse(fixture.Build(new[]{DrivePlan.Allow,DrivePlan.Allow,DrivePlan.Ignore}),ids);
+        Check(grant.Permits(@"X:\Jeux")&&!grant.Permits(@"Y:\Jeux"),"Autorisation explicite par partition");
+        using(var dialog=new DriveDialog(fixture)){
+            Open(dialog);
+            using(var bmp=new Bitmap(dialog.Width,dialog.Height)){
+                dialog.DrawToBitmap(bmp,new Rectangle(Point.Empty,bmp.Size));bmp.Save(Path.Combine(dir,"Lecteurs.png"),System.Drawing.Imaging.ImageFormat.Png);
+            }
+            dialog.Close();
+        }
+        using(var g=new Games(dir,Console.WriteLine)){
+            Check(!g.Suggestions().Any(),"Aucune fausse alerte");
+            var now=DateTime.UtcNow;
+            var sample=new GameEvent{App="Essai.exe",Kind=GameEvent.Stutter,At=now,Source="Signalement"};
+            g.Rows.Add(sample);
+            Check(g.Suggestions().Single().Confidence.Contains("Faible"),"Signalement seul");
+            var obs=new OverlayHistory();
+            obs.Observe(now,new Dictionary<int,string>{{1,"Discord.exe"}},new HashSet<int>(),i=>now);
+            Check(obs.Nearby(now,null)==null,"Un client seul ne motive pas le conseil");
+            obs.Observe(now.AddSeconds(1),new Dictionary<int,string>{{2,"GameBar.exe"}},new HashSet<int>{2},i=>now);
+            sample.NearbyOverlay=obs.Nearby(now.AddSeconds(2),null);
+            Check(g.Suggestions().Single().Try.Contains("Xbox Game Bar")&&obs.Nearby(now.AddMinutes(2),null)==null,"Indice proche uniquement");
+            for(int i=1;i<3;i++)g.Rows.Add(new GameEvent{App="Essai.exe",Kind=GameEvent.Crash,At=now.AddDays(-i),Module="test.dll",Source="Windows 1000"});
+            g.Add(new GameEvent{App="msedge.exe",At=now,Kind=GameEvent.Hang,Source="Windows 1002"});
+            var tips=g.Suggestions().ToList();
+            Check(tips.Count==4&&tips.Count(t=>t.Evidence.Contains("Même module"))==1&&tips.Any(t=>t.Try.Contains("Enregistrer sous"))&&
+                  tips.All(t=>!String.IsNullOrEmpty(t.Undo)),"Récurrence, navigateur et retour en arrière");
+        }
+        Console.WriteLine("OK 1.9.0 - conseils locaux, indices, autorisations, sauvegarde, conflit et annulation.");
+    }
     [STAThread] static int Main(string[] args){
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         var dir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Test-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var known=Process.GetCurrentProcess().ProcessName+".exe";
+        CheckView(Path.Combine(dir,"V190"));
+        CheckAdvice(Path.Combine(dir,"Conseils"));
+        CheckBrowsers(Path.Combine(dir,"V170"));
         CheckVolumes(Path.Combine(dir,"V163"));
         Check164(Path.Combine(dir,"V164"));
         Check165(Path.Combine(dir,"V165"),args.Contains("--test-filtre"));

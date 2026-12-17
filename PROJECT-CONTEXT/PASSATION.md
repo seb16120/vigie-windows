@@ -1,5 +1,19 @@
 # Point de reprise du 17 décembre 2026
 
+## Conseils et lecteurs en 1.9.0
+
+Vigie pour Windows conserve le nom de fichier VeilleExplorateur.exe. Un second lancement utilise un événement local de session pour ouvrir la fenêtre existante. Les conseils prennent les événements disponibles en mémoire sans lire les anciens fichiers Markdown. Aucune action sur le système n’est déclenchée par le diagnostic.
+
+L’éditeur valide les volumes à l’ouverture puis avant écriture. Les exclusions des supports absents sont conservées. Les essais WinForms dans V190 et Conseils portent sur des fichiers de test, sans modifier la configuration de l’installation. Ne jamais publier les données locales. La prochaine étape prévue concerne le suivi facultatif des logiciels classiques.
+
+## Fenêtre principale en 1.8.0
+
+Le contexte de surveillance reste propriétaire de l’icône, du cycle de cinq secondes et des actions sensibles. La fenêtre affiche les compteurs uniquement dans Accueil et Navigateurs quand elle est visible et la surveillance active. Jeux et Paramètres sont créés au premier accès. Fermer la fenêtre libère les vues et leurs minuteries, puis le dossier jaune permet de la rouvrir. Une alerte conserve la priorité au double-clic.
+
+Les essais de Verification.cs utilisent des fenêtres fictives et produisent quatre aperçus locaux dans le dossier V180 du test. Vérifier la navigation, la pause, la disparition des données après échec de lecture et les accès directs. La prochaine étape prévue concerne les suggestions contextualisées en 1.9.
+
+## Versions précédentes
+
 La 1.6.7 précise la limite du filtre, affiche les consignes sur deux lignes et ajoute des infobulles aux commandes Game Bar et au message d’état. Le comportement des deux options reste inchangé.
 
 La 1.6.6 corrige l’indication de blocage. Windows peut ouvrir la Game Bar malgré le filtre. Le choix indépendant `fermer-apres-win-g` exige une confirmation à l’activation. Les nouvelles instances vérifiées dans les quatre secondes après Win + G sont alors ciblées. Les tests simulent les arrêts. Vérifier séparément avec un appui physique, hors enregistrement, après avoir fermé les widgets préexistants.
@@ -14,11 +28,10 @@ Les tests couvrent les changements d’unité, les anciennes préférences, le c
 
 Compiler avec Construire.ps1 et utiliser l’option -Verification dans une session graphique. Consulter le [guide de collaboration](../COPILOT_COLLABORATION.md). Les échanges privés sur les postes individuels restent hors du dépôt. Aucune publication automatique.
 
-## Prochaine étape 1.7.xx
+## Navigateurs en 1.7.0
 
-La 1.6.7 suit uniquement Edge. La prochaine étape de la [feuille de route](../README.md#versions-prévues) concerne l’attribution des fenêtres « Enregistrer sous » quand plusieurs navigateurs sont ouverts.
+La 1.7.0 ajoute le menu Navigateurs. Les contrôles de chemin, de session, de classe et de fenêtre propriétaire sont dans `Navigateurs.cs`. La détection repose sur les emplacements habituels et les boîtes natives. Une légende non reconnue donne « Dialogue ». Un processus de navigateur connu sans propriétaire fiable est signalé comme tel.
 
-1. Centraliser l’identification du navigateur dans les contrôles de session, de chemin de l’exécutable et de propriétaire de la fenêtre. Le nom de classe partagé par plusieurs navigateurs ne suffit pas.
-2. Transmettre cette identité de `Watch.Scan` au journal des incidents dans `Jeux.cs`. Distinguer une fenêtre principale, un dialogue auxiliaire et un propriétaire inconnu sans enregistrer le nom du fichier choisi ni l’adresse de la page.
-3. Commencer par l’observation des nouveaux navigateurs. Garder la récupération existante d’Edge séparée. Une attribution incertaine ne doit jamais autoriser une fermeture.
-4. Tester sur données fictives deux navigateurs simultanés, un dialogue sans propriétaire, un processus disparu ou réutilisé et une autre session. Vérifier également que les protections d’Edge et de l’Explorateur restent actives.
+Les tests couvrent les huit navigateurs, les collisions de classes, les fenêtres simultanées, les changements de propriétaire, une autre session, le menu et la séparation des rapports. Un essai manuel a reconnu « Enregistrer sous » dans Avast Secure Browser alors qu’Edge était également ouvert. Poursuivre les essais avec les autres navigateurs disponibles. Aucun gel réel ne fait partie de la procédure.
+
+Maintenir les nouveaux navigateurs en observation seule. Pour Edge, un auxiliaire doit avoir un propriétaire vérifié et stable dont le processus correspond à son parent, en plus des contrôles de sous-type et de la confirmation. Aucune action sur le processus principal.

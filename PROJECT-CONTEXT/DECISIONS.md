@@ -18,4 +18,4 @@
 
 ## Décisions en attente
 
-Le mainteneur choisira la licence et l’éventuel lien de don. Le fichier d’exemple de financement reste inactif.
+Le mainteneur choisira la licence et le lien de don. La [page de soutien](../SOUTENIR.md) est prête. Le modèle de financement reste inactif jusqu’à la validation du bénéficiaire et du lien public.

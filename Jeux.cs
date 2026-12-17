@@ -14,10 +14,10 @@ using System.Xml.Linq;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Reflection;
-[assembly:AssemblyVersion("1.6.7.0")]
-[assembly:AssemblyFileVersion("1.6.7.0")]
-[assembly:AssemblyProduct("Veille Explorateur")]
-[assembly:AssemblyTitle("Veille Explorateur 1.6.7")]
+[assembly:AssemblyVersion("1.9.0.0")]
+[assembly:AssemblyFileVersion("1.9.0.0")]
+[assembly:AssemblyProduct("Vigie pour Windows")]
+[assembly:AssemblyTitle("Vigie pour Windows 1.9.0")]
 
 namespace VeilleExplorateur {
 static class ProcessNames {
@@ -45,7 +45,8 @@ static class ProcessNames {
 class GameEvent {
     internal const string Stutter="Saccades";
     internal LeagueFrames.Drop Drop;
-    internal string ReportPath,Note;
+    internal string NearbyOverlay;
+    internal string ReportPath,Note,BrowserName;
     internal DateTime At;
     internal string App,Kind,Source,Module="",Code="";
     internal long Record;
@@ -79,12 +80,22 @@ class GameEvent {
         }else return null;
         e.App=Base(app);
         if(!Valid(e.App))return null;
+        if(Browser.NameFor(e.App)!=null){
+            string path=get("AppPath");
+            if(String.IsNullOrEmpty(path)&&Path.IsPathRooted(app))path=app;
+            if(!String.IsNullOrEmpty(path)){
+                var browser=Browser.Identify(path);
+                if(browser==null||!String.Equals(browser.Exe,e.App,StringComparison.OrdinalIgnoreCase))return null;
+                e.BrowserName=browser.Name;
+            }
+        }
         e.Module=Base(module);
         if(Regex.IsMatch(code,@"^(?:0[xX])?[a-fA-F0-9]{8}$"))e.Code="0x"+code.Substring(code.Length-8).ToUpperInvariant();
         return e;
     }
     internal bool Same(GameEvent other){
         if(Kind!=other.Kind||!String.Equals(App,other.App,StringComparison.OrdinalIgnoreCase)||Record==0||other.Record==0)return false;
+        if(BrowserName!=null&&other.BrowserName!=null&&BrowserName!=other.BrowserName)return false;
         if(Record==other.Record && At==other.At)return true;
         return Source!=other.Source && (Source=="Windows 1001"||other.Source=="Windows 1001")
             && Math.Abs((At-other.At).TotalSeconds)<=15 && (Code==""||other.Code==""||Code==other.Code);
@@ -155,9 +166,9 @@ partial class Games : IDisposable {
     internal readonly List<GameEvent> Rows=new List<GameEvent>();
     internal readonly Dictionary<int,GameState> Live=new Dictionary<int,GameState>();
     readonly ConcurrentQueue<GameEvent> inbox=new ConcurrentQueue<GameEvent>();
-    internal void ShellDelay(string role,string chain){
-        if(inbox.Count<256)inbox.Enqueue(new GameEvent{App=role.Contains("Edge")?"msedge.exe":"explorer.exe",
-            At=DateTime.UtcNow,Kind=GameEvent.Slow,Source="Fenêtre • "+role,Note=chain});
+    internal void ShellDelay(Watch window,string chain){
+        if(inbox.Count<256)inbox.Enqueue(new GameEvent{App=window.App,BrowserName=window.Web==null?null:window.Web.App.Name,
+            At=DateTime.UtcNow,Kind=GameEvent.Slow,Source="Fenêtre • "+window.Role,Note=chain});
     }
     internal volatile HashSet<string> Names;
     internal bool Enabled=true,Silent=true,DiskError,ScanError;
@@ -266,14 +277,14 @@ partial class Games : IDisposable {
         ReaderError=false;retry=0;ScanError=false;SuppressNotifications=false;
     }
     public void Dispose(){SetFilter(false);Reset();}
-    static bool IsShell(string app){return CI.Equals(app,"explorer.exe")||CI.Equals(app,"msedge.exe");}
+    static bool IsShell(string app){return CI.Equals(app,"explorer.exe")||Browser.NameFor(app)!=null;}
     readonly List<GameEvent> shellEvents=new List<GameEvent>();
     internal bool Add(GameEvent e){
         if(IsShell(e.App)){
             var old=shellEvents.FirstOrDefault(x=>x.Same(e));
             if(old!=null&&(old.Source==e.Source||e.Source=="Windows 1001"))return false;
             if(old!=null)shellEvents.Remove(old);
-            shellEvents.Insert(0,e);if(shellEvents.Count>100)shellEvents.RemoveAt(100);
+            shellEvents.Insert(0,e);if(shellEvents.Count>100)shellEvents.RemoveAt(100);AdviceRevision++;
             Report(e,old==null?null:old.ReportPath);return false;
         }
         if(!Tracks(e.App))return false;
@@ -397,9 +408,9 @@ class GameView : Form {
         var b=new Button{Text=caption,Width=width,Height=34,Margin=new Padding(0,0,9,0),BackColor=Color.White,FlatStyle=FlatStyle.Flat};
         b.FlatAppearance.BorderColor=Color.FromArgb(190,201,216);b.Click+=delegate{run();};return b;
     }
-    internal GameView(Games games,Action settingsChanged,Func<bool> off){
+    internal GameView(Games games,Action settingsChanged,Func<bool> off,Action preferences=null,Action home=null){
         g=games;refresh=settingsChanged;paused=off;
-        Text="Veille Explorateur 1.6.7  •  Jeux";StartPosition=FormStartPosition.CenterScreen;
+        Text="Vigie pour Windows 1.9.0  •  Jeux";StartPosition=FormStartPosition.CenterScreen;
         AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
         Font=new Font("Segoe UI",10);ClientSize=new Size(1020,550);MinimumSize=new Size(932,470);
         BackColor=Color.FromArgb(244,247,251);ForeColor=Color.FromArgb(22,42,66);
@@ -429,9 +440,11 @@ class GameView : Form {
         buttons.Controls.Add(ButtonFor("Jeux suivis…",140,Configure));
         buttons.Controls.Add(ButtonFor("Fiabilité Windows",170,Reliability));
         buttons.Controls.Add(ButtonFor("Rapports",111,g.OpenReports));
-        buttons.Controls.Add(ButtonFor("Paramètres du logiciel",196,delegate{g.Preferences(paused);}));
-        buttons.Controls.Add(ButtonFor("Fermer",110,Close));layout.Controls.Add(buttons,0,5);
-        timer.Interval=2000;timer.Tick+=delegate{UpdateView();};timer.Start();FormClosed+=delegate{timer.Dispose();};
+        buttons.Controls.Add(ButtonFor("Paramètres du logiciel",196,preferences??delegate{g.Preferences(paused);}));
+        buttons.Controls.Add(ButtonFor(home==null?"Fermer":"Accueil",110,home??Close));layout.Controls.Add(buttons,0,5);
+        timer.Interval=2000;timer.Tick+=delegate{UpdateView();};
+        VisibleChanged+=delegate{timer.Enabled=Visible;if(Visible)UpdateView();};
+        Disposed+=delegate{timer.Dispose();};
         UpdateView();
     }
     void UpdateView(){
@@ -485,7 +498,7 @@ sealed class GameSettings : Form {
     readonly HashSet<string> selected;
     readonly Dictionary<string,GameRule> rules;
     readonly CheckBox track=new CheckBox{Text="Suivre les incidents",AutoSize=true,Name="DefaultTrack"};
-    readonly CheckBox mute=new CheckBox{Text="Masquer les notifications de Veille pendant le jeu",AutoSize=true,Name="DefaultMute"};
+    readonly CheckBox mute=new CheckBox{Text="Masquer les notifications de Vigie pendant le jeu",AutoSize=true,Name="DefaultMute"};
     readonly TextBox search=new TextBox{AccessibleName="Rechercher un jeu, une plateforme ou un fichier",Name="Search"};
     readonly Label count=new Label{TextAlign=ContentAlignment.MiddleRight};
     readonly Label info=new Label{AutoEllipsis=true,ForeColor=Color.FromArgb(65,86,109)};
@@ -572,7 +585,7 @@ sealed class GameSettings : Form {
             int choice=i;
             if(i%3==0){
                 menu.Items.Add(new ToolStripSeparator());
-                menu.Items.Add(new ToolStripMenuItem(i==0?"Suivi des incidents":"Notifications de Veille"){Enabled=false});
+                menu.Items.Add(new ToolStripMenuItem(i==0?"Suivi des incidents":"Notifications de Vigie"){Enabled=false});
             }
             choices[i]=new ToolStripMenuItem(labels[i],null,delegate{SetRule(choice);}){Name="Choice"+i};
             menu.Items.Add(choices[i]);
@@ -635,7 +648,7 @@ sealed class GameSettings : Form {
         search.SetBounds(108,121,705,27);search.Anchor=stretch;
         count.SetBounds(816,120,181,27);count.Anchor=AnchorStyles.Top|AnchorStyles.Right;
         list.SetBounds(18,158,979,282);list.Anchor=stretch|AnchorStyles.Bottom;
-        list.Columns.Add("Jeu et plateforme",319);list.Columns.Add("Suivi des incidents",158);list.Columns.Add("Notifications de Veille",179);list.Columns.Add("Catégorie",127);
+        list.Columns.Add("Jeu et plateforme",319);list.Columns.Add("Suivi des incidents",158);list.Columns.Add("Notifications de Vigie",179);list.Columns.Add("Catégorie",127);
         list.Columns.Add("Découverte",165);
         list.SizeChanged+=delegate{list.Columns[0].Width=Math.Max(220,list.ClientSize.Width-list.Columns[1].Width-list.Columns[2].Width-list.Columns[3].Width-list.Columns[4].Width-SystemInformation.VerticalScrollBarWidth-4);};
         info.SetBounds(18,452,979,40);info.Anchor=AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;

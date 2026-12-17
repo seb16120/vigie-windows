@@ -1,10 +1,32 @@
 # Vigie pour Windows
 
-Vigie détecte les blocages de l’Explorateur et de Microsoft Edge, aide à rétablir le Bureau et consigne les incidents des jeux sélectionnés. Les rapports restent sur le PC.
+Vigie détecte les blocages de l’Explorateur et des navigateurs, aide à rétablir le Bureau et consigne les incidents des jeux sélectionnés. Les rapports restent sur le PC.
 
-**Version 1.6.7 · Windows 11 x64**
+**Version 1.9.0 · Windows 11 x64**  ·  [Mode d’emploi](Guide.txt)  ·  [Soutenir Vigie](SOUTENIR.md)
 
-Cette version apparaît sous le nom **Veille Explorateur** dans Windows. Microsoft Edge est le seul navigateur pris en charge pour le moment.
+Le dossier jaune affiche **Vigie pour Windows**. L’exécutable conserve le nom `VeilleExplorateur.exe` pour les raccourcis existants. Un second lancement rouvre la fenêtre de l’instance active.
+
+## Nouveautés de la 1.9.0
+
+Dans **Paramètres du logiciel → Gérer les lecteurs**, chaque PC a ses propres choix. **Autoriser** inclut un volume dans la découverte, **Ignorer** laisse ce volume de côté et **Exclure le disque** bloque le support entier et la lettre choisie. Le volume de Vigie est nécessaire pour activer la recherche. Vérifier le résumé avant de confirmer. Une copie du fichier précédent est conservée localement.
+
+Dans **Conseils et diagnostics**, sélectionner une observation pour voir les indices, le niveau de confiance, un essai proposé et comment revenir en arrière. Vigie ne lance aucune intervention depuis un conseil. Les événements des navigateurs et de l’Explorateur ainsi que les mesures de cadence et de superposition de cet onglet sont limités à la session en cours.
+
+## Nouveautés de la 1.8.0
+
+Double-cliquer sur le dossier jaune pour ouvrir **Accueil**, **Navigateurs**, **Jeux et incidents** et **Paramètres du logiciel** dans une seule fenêtre. En cas d’alerte, le double-clic donne la priorité à son examen. **Ouvrir Vigie** reste disponible par clic droit.
+
+L’accueil indique l’état de la surveillance et donne accès au journal et aux rapports. L’onglet Navigateurs distingue les fenêtres, les boîtes **Enregistrer sous** et les autres dialogues. Les propriétaires incertains sont comptés séparément parmi les dialogues.
+
+Fermer la fenêtre conserve la surveillance dans son état actuel. Pour arrêter Vigie, choisir **Quitter pour cette session** dans le menu du dossier jaune.
+
+## Détection des navigateurs depuis la 1.7.0
+
+Un clic droit sur le dossier jaune, puis **Navigateurs**, affiche les fenêtres reconnues au moment de l’ouverture du menu. Vigie distingue Microsoft Edge, Google Chrome, Mozilla Firefox, Brave, Opera, Opera GX, Vivaldi et Avast Secure Browser dans leurs emplacements habituels.
+
+Pour vérifier l’attribution, ouvrir **Enregistrer sous** dans un navigateur et consulter le sous-menu avant d’annuler la boîte. Vigie vérifie la fenêtre propriétaire et indique toute incertitude sur les dialogues hébergés par un navigateur reconnu. Les légendes françaises et anglaises courantes sont reconnues. Les autres boîtes natives restent libellées **Dialogue**.
+
+Les nouveaux navigateurs sont uniquement observés. Les rapports de blocage précisent le navigateur et le type de fenêtre identifié. Les titres des pages et les noms de fichiers choisis ne sont pas enregistrés.
 
 ## Premier lancement
 
@@ -25,30 +47,30 @@ Dans le menu du dossier jaune ou dans **Paramètres du logiciel**, choisir **Arr
 
 **Signaler des saccades** consigne un ralentissement pour un jeu suivi, même sans gel. Les rapports rapprochent les incidents des lancements et apparitions de fenêtres de composants connus dans les trois minutes précédentes. Pour League of Legends, le journal local de la partie permet aussi d’estimer une baisse de FPS sur les volumes autorisés. Le [guide](Guide.txt) détaille les seuils et limites.
 
-La découverte des installations exige une liste locale de volumes dans `Volumes.txt`. Consulter **Volumes et découverte des jeux** dans le [guide](Guide.txt) pour la créer avec `--volumes`. Les règles s’appliquent aux recherches automatiques, manuelles et à `--inventaire`. Une configuration absente ou invalide suspend la découverte. Les incidents des titres déjà enregistrés restent suivis.
+**Gérer les lecteurs** crée ou met à jour `Volumes.txt`. Le [guide](Guide.txt) décrit aussi la méthode manuelle avec `--volumes`. Les règles s’appliquent aux recherches automatiques, manuelles et à `--inventaire`. Une configuration absente ou invalide suspend la découverte. Les incidents des titres déjà enregistrés restent suivis.
 
 Ouvrir **Jeux et incidents** dans le menu du dossier jaune de la zone de notification. La sixième colonne et le filtre distinguent les jeux complets, démos, playtests, émulateurs et logiciels Steam. Un clic droit dans **Jeux suivis** permet de rectifier la catégorie d’un titre et de personnaliser ses réglages.
 
-Dans **Paramètres du logiciel**, choisir la fréquence de recherche des nouvelles installations. Par défaut, Veille vérifie toutes les 30 minutes hors jeu détecté. L’intervalle peut aller de 1 à 59 minutes, de 1 à 23 heures ou de 1 à 365 jours. On peut aussi lancer la recherche une fois par redémarrage de Windows, à chaque lancement de Veille ou uniquement sur demande. Le bouton **Rechercher maintenant** reste disponible.
+Dans **Paramètres du logiciel**, choisir la fréquence de recherche des nouvelles installations. Par défaut, Vigie vérifie toutes les 30 minutes hors jeu détecté. L’intervalle peut aller de 1 à 59 minutes, de 1 à 23 heures ou de 1 à 365 jours. On peut aussi lancer la recherche une fois par redémarrage de Windows, à chaque lancement de Vigie ou uniquement sur demande. Le bouton **Rechercher maintenant** reste disponible.
 
 L’ajout automatique des titres et la création de rapports Markdown se règlent indépendamment de cette fréquence. Lire le [guide](Guide.txt) pour les limites de détection et la récupération.
 
 ## Comportement et données
 
 - Aucun compte, aucune télémétrie, aucune publicité. Le logiciel fonctionne localement.
-- Après disparition prolongée du Bureau et de la barre des tâches en session active, Veille demande une relance d’Explorer. Aucun processus n’est tué automatiquement.
+- Après disparition prolongée du Bureau et de la barre des tâches en session active, Vigie demande une relance d’Explorer. Aucun navigateur principal ni processus de l’Explorateur n’est arrêté automatiquement.
 - La fermeture forcée d’une fenêtre de dossiers isolée ou d’un auxiliaire Edge nécessite une confirmation et peut interrompre des opérations en cours.
 - Les rapports s’appuient sur les événements Windows, les fenêtres sans réponse, les signalements et les mesures de cadence disponibles. Une corrélation ne prouve pas une cause. Les jeux qui gèrent eux-mêmes leurs erreurs peuvent rester invisibles.
 - Les fichiers de configuration et les inventaires peuvent contenir des chemins privés. Ne pas les publier. Relire tout rapport avant de le partager.
 
-## Versions prévues
+## Feuille de route
 
 | Version | Objectif |
 | --- | --- |
-| 1.7.xx | Étendre la surveillance aux autres navigateurs et à leurs fenêtres « Enregistrer sous », avec identification du navigateur concerné |
-| 1.8.xx | Interface principale à onglets et maintien de l’accès rapide depuis la zone de notification |
-| 1.9.xx | Suggestions contextualisées avec indices, niveau de confiance et action réversible proposée |
-| 2.xx | Suivi facultatif des logiciels classiques au-delà des jeux, de l’Explorateur et d’Edge |
+| 1.7.xx | Poursuivre les essais de dialogues sur les navigateurs et les configurations d’installation disponibles |
+| 1.8.0 | Fenêtre principale à quatre onglets et accès rapides depuis la zone de notification réalisés |
+| 1.9.0 | Conseils contextualisés et sélection des lecteurs réalisés |
+| 2.xx | Suivi facultatif des logiciels classiques au-delà des jeux, de l’Explorateur et des navigateurs |
 
 La faible consommation et l’absence de collecte de mesures matérielles restent des objectifs communs.
 
