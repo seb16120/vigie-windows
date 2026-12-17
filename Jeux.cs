@@ -1,4 +1,4 @@
-﻿// Diagnostic local des jeux. Aucune lecture mémoire, injection, capture ou action sur le jeu.
+// Diagnostic local des jeux. Aucune lecture mémoire, injection, capture ou action sur le jeu.
 using System;
 using System.IO;
 using System.Text;
@@ -14,10 +14,10 @@ using System.Xml.Linq;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Reflection;
-[assembly:AssemblyVersion("1.6.2.0")]
-[assembly:AssemblyFileVersion("1.6.2.0")]
+[assembly:AssemblyVersion("1.6.7.0")]
+[assembly:AssemblyFileVersion("1.6.7.0")]
 [assembly:AssemblyProduct("Veille Explorateur")]
-[assembly:AssemblyTitle("Veille Explorateur 1.6.2")]
+[assembly:AssemblyTitle("Veille Explorateur 1.6.7")]
 
 namespace VeilleExplorateur {
 static class ProcessNames {
@@ -43,6 +43,8 @@ static class ProcessNames {
     }
 }
 class GameEvent {
+    internal const string Stutter="Saccades";
+    internal LeagueFrames.Drop Drop;
     internal string ReportPath,Note;
     internal DateTime At;
     internal string App,Kind,Source,Module="",Code="";
@@ -133,19 +135,21 @@ partial class Games : IDisposable {
     internal IEnumerable<string> Titles{
         get{return Names.Concat(Rows.Select(r=>r.App)).Select(Label).Distinct(CI).OrderBy(n=>n,StringComparer.CurrentCultureIgnoreCase);}
     }
-    void ReadCatalogue(string file){
-        if(!File.Exists(file))return;
-        foreach(var line in File.ReadLines(file).Skip(1)){
-            var x=line.Split('\t');
+    void ReadCatalogue(string file,Volumes home){
+        string data=home.Read(file);
+        if(data==null)return;
+        foreach(var line in data.Split('\n').Skip(1)){
+            var x=line.TrimEnd('\r').Split('\t');
             if(x.Length!=4||!GameEvent.Valid(x[2])||String.IsNullOrWhiteSpace(x[1])||
                 !x[3].EndsWith("\\"+x[2],StringComparison.OrdinalIgnoreCase))continue;
             string label=x[1]+"  ·  "+x[0];
             string prior;
             if(labels.TryGetValue(x[2],out prior)&&prior!=label)throw new InvalidDataException("Nom ambigu");
             labels[x[2]]=label;
+            locations[x[2]]=x[3];
         }
     }
-    const string Filter="*[System[(EventID=1000 and Provider[@Name='Application Error']) or (EventID=1002 and Provider[@Name='Application Hang']) or (EventID=1001 and Provider[@Name='Windows Error Reporting'])]]";
+    const string EventFilter="*[System[(EventID=1000 and Provider[@Name='Application Error']) or (EventID=1002 and Provider[@Name='Application Hang']) or (EventID=1001 and Provider[@Name='Windows Error Reporting'])]]";
     readonly string config,history;
     readonly Action<string> log;
     internal readonly List<GameEvent> Rows=new List<GameEvent>();
@@ -180,15 +184,19 @@ partial class Games : IDisposable {
     long retry;
     internal Games(string dir,Action<string> logger){
         Dir=dir;
+        Volumes home;
+        Filter=Volumes.Load(dir,out home);
         config=Path.Combine(dir,"Jeux.txt");history=Path.Combine(dir,"Incidents-jeux.tsv");log=logger;
         Names=new HashSet<string>(CI);
         try{
-            ReadCatalogue(Path.Combine(dir,"Catalogue.tsv"));
-            ReadCatalogue(Path.Combine(dir,"Decouvertes.tsv"));
+            ReadCatalogue(Path.Combine(dir,"Catalogue.tsv"),home);
+            ReadCatalogue(Path.Combine(dir,"Decouvertes.tsv"),home);
             string options=Path.Combine(dir,"Preferences.txt");
             if(File.Exists(options)){
                 var opt=File.ReadAllLines(options);
                 Auto=!opt.Contains("validation");Reports=!opt.Contains("sans-rapports");
+                BlockWinG=opt.Contains("bloquer-win-g");
+                CloseAfterWinG=opt.Contains("fermer-apres-win-g");
                 Plan=SearchPlan.Read(opt);
             }
             ReadLastSearch();
@@ -245,7 +253,7 @@ partial class Games : IDisposable {
         if(watcher!=null&&!ReaderError||now<retry)return;
         CloseReader();
         try{
-            watcher=new EventLogWatcher(new EventLogQuery("Application",PathType.LogName,Filter));
+            watcher=new EventLogWatcher(new EventLogQuery("Application",PathType.LogName,EventFilter));
             watcher.EventRecordWritten+=Read;ReaderError=false;
             watcher.Enabled=true;retry=now+60000;
             int n=TrackedCount;
@@ -253,10 +261,11 @@ partial class Games : IDisposable {
         }catch(Exception ex){CloseReader();ReaderError=true;retry=now+60000;log("Événements jeux indisponibles : "+ex.GetType().Name);}
     }
     internal void Reset(){
+        ClearPerformance();
         CloseReader();Live.Clear();GameEvent ignored;while(inbox.TryDequeue(out ignored)){}
         ReaderError=false;retry=0;ScanError=false;SuppressNotifications=false;
     }
-    public void Dispose(){Reset();}
+    public void Dispose(){SetFilter(false);Reset();}
     static bool IsShell(string app){return CI.Equals(app,"explorer.exe")||CI.Equals(app,"msedge.exe");}
     readonly List<GameEvent> shellEvents=new List<GameEvent>();
     internal bool Add(GameEvent e){
@@ -280,19 +289,26 @@ partial class Games : IDisposable {
     internal void Poll(long now){
         if(tracked.Count>0||Reports)Subscribe(now);
         bool changed=false;GameEvent e;
-        while(inbox.TryDequeue(out e))changed|=Add(e);
-        if(tracked.Count==0&&muted.Count==0)return;
+        if(tracked.Count==0&&muted.Count==0){
+            while(inbox.TryDequeue(out e))Add(e);
+            return;
+        }
         try{
             var snapshot=ProcessNames.Snapshot();
             var present=new Dictionary<int,string>();
             SuppressNotifications=snapshot.Values.Any(Mutes);
             foreach(var pair in snapshot)if(Tracks(pair.Value))present[pair.Key]=pair.Value;
             var hung=new HashSet<int>();
+            var visible=new HashSet<int>();
             if(present.Count>0&&!Win.EnumWindows(delegate(IntPtr h,IntPtr unused){
                 int id=Win.Owner(h);
-                if(present.ContainsKey(id)&&Win.IsWindowVisible(h)&&Win.IsHungAppWindow(h))hung.Add(id);
+                if(!Win.IsWindowVisible(h))return true;
+                if(present.ContainsKey(id)&&Win.IsHungAppWindow(h))hung.Add(id);
+                string exe;
+                if(Reports&&snapshot.TryGetValue(id,out exe)&&OverlayHistory.Known(exe)&&OverlayHistory.Visible(h))visible.Add(id);
                 return true;
             },IntPtr.Zero))throw new InvalidOperationException();
+            changed|=ObservePlay(DateTime.UtcNow,present,snapshot,visible);
             foreach(var pair in present)if(!Live.ContainsKey(pair.Key)||!CI.Equals(Live[pair.Key].Name,pair.Value))
                 Live[pair.Key]=new GameState{Name=pair.Value};
             foreach(var pair in Live.ToList()){
@@ -306,10 +322,12 @@ partial class Games : IDisposable {
             if(!ScanError)log("Détection jeux limitée : "+ex.GetType().Name);
             ScanError=true;Live.Clear();SuppressNotifications=false;
         }
-        if(changed){
-            try{Save(history,Rows.Select(x=>x.Pack()));DiskError=false;}
-            catch(Exception ex){DiskError=true;log("Écriture incidents jeux impossible : "+ex.GetType().Name);}
-        }
+        while(inbox.TryDequeue(out e))changed|=Add(e);
+        if(changed)SaveHistory();
+    }
+    void SaveHistory(){
+        try{Save(history,Rows.Select(x=>x.Pack()));DiskError=false;}
+        catch(Exception ex){DiskError=true;log("Écriture incidents jeux impossible : "+ex.GetType().Name);}
     }
     internal string Status(){
         if(ReaderError||ScanError||DiskError)return "Suivi des jeux limité • voir le journal";
@@ -352,6 +370,8 @@ partial class Games : IDisposable {
             if(g.TrackedCount>0)g.Subscribe(0);
             var snapshot=ProcessNames.Snapshot();
             if(!snapshot.ContainsKey(Process.GetCurrentProcess().Id))return 1;
+            Console.WriteLine(g.Filter.Summary);
+            Console.WriteLine("Titres hors découverte : "+g.Names.Where(n=>g.locations.ContainsKey(n)&&!g.Filter.Permits(g.locations[n])).Select(g.Label).Distinct(CI).Count());
             Console.WriteLine("Jeux : "+g.Status()+" / "+g.Count+" titres / "+g.Names.Count+" noms / "+g.Rows.Count+" événements.");
             return g.ScanError||g.ReaderError||g.DiskError?1:0;
         }
@@ -379,7 +399,7 @@ class GameView : Form {
     }
     internal GameView(Games games,Action settingsChanged,Func<bool> off){
         g=games;refresh=settingsChanged;paused=off;
-        Text="Veille Explorateur 1.6.2  •  Jeux";StartPosition=FormStartPosition.CenterScreen;
+        Text="Veille Explorateur 1.6.7  •  Jeux";StartPosition=FormStartPosition.CenterScreen;
         AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
         Font=new Font("Segoe UI",10);ClientSize=new Size(1020,550);MinimumSize=new Size(932,470);
         BackColor=Color.FromArgb(244,247,251);ForeColor=Color.FromArgb(22,42,66);
@@ -443,7 +463,9 @@ class GameView : Form {
     void Describe(){
         if(table.SelectedItems.Count==0){detail.Text=table.Items.Count==0?"Aucun incident enregistré pour cette sélection. Les fins de partie ordinaires ne sont pas consignées.":"Sélectionne un incident pour lire son détail.";return;}
         var r=(GameEvent)table.SelectedItems[0].Tag;
-        string explanation=r.Kind==GameEvent.Slow?"Windows a signalé une fenêtre sans réponse pendant au moins 30 secondes. Un chargement peut suffire.":
+        string explanation=r.Kind==GameEvent.Stutter?(r.Source=="Signalement"?"Saccades signalées manuellement.":"Baisse de cadence estimée près d’une activité de superposition.")+
+          (r.Drop==null?"":" "+r.Drop.ToString()):
+          r.Kind==GameEvent.Slow?"Windows a signalé une fenêtre sans réponse pendant au moins 30 secondes. Un chargement peut suffire.":
           r.Kind==GameEvent.Back?"La fenêtre n’est plus signalée comme bloquée.":r.Kind==GameEvent.Left?"Le processus a disparu après un gel. La cause de la sortie est inconnue.":
           r.Kind==GameEvent.Hang?"Windows a consigné un blocage.":"Windows a consigné un plantage. Le module signalé ne suffit pas à en déterminer la cause.";
         detail.Text=explanation+Environment.NewLine+r.App+(r.Record>0?" • Application n° "+r.Record+(r.Code==""?"":"   •   exception "+r.Code)+(r.Module==""?"":"   •   "+r.Module):"");
@@ -508,7 +530,8 @@ sealed class GameSettings : Form {
         foreach(var group in groups){
             string key=group.Key;
             if(key.IndexOf(text,StringComparison.OrdinalIgnoreCase)<0&&Kind(key).IndexOf(text,StringComparison.OrdinalIgnoreCase)<0&&!group.Any(n=>n.IndexOf(text,StringComparison.OrdinalIgnoreCase)>=0))continue;
-            var row=new ListViewItem(new[]{key,"","",""}){Tag=key,ToolTipText=key+"   —   "+String.Join(", ",group.OrderBy(s=>s))};
+            string volume=String.Join(", ",group.Select(games.LocationStatus).Distinct());
+            var row=new ListViewItem(new[]{key,"","","",volume}){Tag=key,ToolTipText=volume+"   —   "+key+"   —   "+String.Join(", ",group.OrderBy(s=>s))};
             PaintRule(row);list.Items.Add(row);
             if(CI.Equals(prev,key)){row.Selected=true;row.Focused=true;}
         }
@@ -601,25 +624,26 @@ sealed class GameSettings : Form {
         SuspendLayout();
         Font=new Font("Segoe UI",10);Text="Jeux suivis";StartPosition=FormStartPosition.CenterParent;
         AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
-        ClientSize=new Size(850,556);MinimumSize=new Size(805,480);MinimizeBox=false;
+        ClientSize=new Size(1015,556);MinimumSize=new Size(805,480);MinimizeBox=false;
         BackColor=Color.FromArgb(244,247,251);ForeColor=Color.FromArgb(22,42,66);
         var stretch=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top;
-        var defaults=new GroupBox{Left=18,Top=10,Width=814,Height=66,Text="Réglages par défaut",Anchor=stretch};
+        var defaults=new GroupBox{Left=18,Top=10,Width=979,Height=66,Text="Réglages par défaut",Anchor=stretch};
         track.Location=new Point(16,28);mute.Location=new Point(242,28);track.Checked=g.Enabled;mute.Checked=g.Silent;
         defaults.Controls.AddRange(new Control[]{track,mute});
         var hint=new Label{Text="Clic droit sur un titre pour régler le suivi, les notifications ou la catégorie",Left=18,Top=91,Width=810,Height=25,Anchor=stretch,ForeColor=Color.FromArgb(0,95,108)};
         var caption=new Label{Text="Rechercher",Left=18,Top=124,Width=87,Height=26};
-        search.SetBounds(108,121,540,27);search.Anchor=stretch;
-        count.SetBounds(651,120,181,27);count.Anchor=AnchorStyles.Top|AnchorStyles.Right;
-        list.SetBounds(18,158,814,282);list.Anchor=stretch|AnchorStyles.Bottom;
+        search.SetBounds(108,121,705,27);search.Anchor=stretch;
+        count.SetBounds(816,120,181,27);count.Anchor=AnchorStyles.Top|AnchorStyles.Right;
+        list.SetBounds(18,158,979,282);list.Anchor=stretch|AnchorStyles.Bottom;
         list.Columns.Add("Jeu et plateforme",319);list.Columns.Add("Suivi des incidents",158);list.Columns.Add("Notifications de Veille",179);list.Columns.Add("Catégorie",127);
-        list.SizeChanged+=delegate{list.Columns[0].Width=Math.Max(220,list.ClientSize.Width-list.Columns[1].Width-list.Columns[2].Width-list.Columns[3].Width-SystemInformation.VerticalScrollBarWidth-4);};
-        info.SetBounds(18,452,814,40);info.Anchor=AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
+        list.Columns.Add("Découverte",165);
+        list.SizeChanged+=delegate{list.Columns[0].Width=Math.Max(220,list.ClientSize.Width-list.Columns[1].Width-list.Columns[2].Width-list.Columns[3].Width-list.Columns[4].Width-SystemInformation.VerticalScrollBarWidth-4);};
+        info.SetBounds(18,452,979,40);info.Anchor=AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
         var add=new Button{Text="Ajouter un .exe…"};
         var save=new Button{Text="Enregistrer",Name="Save"};
         var cancel=new Button{Text="Annuler",DialogResult=DialogResult.Cancel};
         add.SetBounds(18,502,150,35);remove.SetBounds(178,502,139,35);
-        save.SetBounds(569,502,134,35);cancel.SetBounds(713,502,119,35);
+        save.SetBounds(734,502,134,35);cancel.SetBounds(878,502,119,35);
         add.Anchor=remove.Anchor=AnchorStyles.Left|AnchorStyles.Bottom;
         save.Anchor=cancel.Anchor=AnchorStyles.Right|AnchorStyles.Bottom;
         foreach(var b in new[]{add,remove,save,cancel}){

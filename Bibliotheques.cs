@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Collections.Generic;
@@ -36,58 +36,50 @@ sealed class Library {
     readonly HashSet<string> paths=new HashSet<string>(CI);
     readonly HashSet<string> names=new HashSet<string>(CI);
     internal List<FoundTitle> Items=new List<FoundTitle>();
-    internal int Errors;
-    internal Library(string dir,IEnumerable<string> exeNames){
+    internal readonly Volumes Filter;
+    int failures;
+    internal int Errors{get{return failures+Filter.Errors;}}
+    internal Library(string dir,IEnumerable<string> exeNames,Volumes filter=null){
+        Filter=filter??Volumes.Load(dir);
         names.UnionWith(exeNames);
         foreach(var file in new[]{"Catalogue.tsv","Decouvertes.tsv"}){
             string path=Path.Combine(dir,file);
-            if(File.Exists(path))foreach(string line in File.ReadLines(path).Skip(1)){
-                var f=line.Split('\t'); if(f.Length!=4)continue;
-                string d=Path.GetDirectoryName(f[3]);
-                while(!String.IsNullOrEmpty(d)&&d.Length>3){known.Add(d);d=Path.GetDirectoryName(d);}
+            string data=Filter.Read(path);
+            if(data!=null)foreach(string line in data.Split('\n').Skip(1)){
+                var f=line.TrimEnd('\r').Split('\t'); if(f.Length!=4||!Filter.Permits(f[3]))continue;
+                string d=f[3].Replace('/','\\');
+                for(int pos=d.LastIndexOf('\\');pos>3;pos=d.LastIndexOf('\\',pos-1))known.Add(d.Substring(0,pos));
                 paths.Add(f[3]);
             }
         }
     }
     static string Norm(string text){return Regex.Replace(text.ToLowerInvariant(),@"[^\p{L}\d]","");}
-    static bool Local(string s){
-        return !String.IsNullOrEmpty(s)&&Regex.IsMatch(s,@"^[A-Za-z]:[\\/]")&&s.Length>3&&s.IndexOfAny(new[]{'\t','\n','\r'})<0;
-    }
-    static bool Ordinary(string path){
-        if(!Local(path))return false;
-        string p=Path.GetFullPath(path);
-        while(p!=null&&p.Length>3){
-            if((File.GetAttributes(p)&FileAttributes.ReparsePoint)!=0)return false;
-            p=Path.GetDirectoryName(p);
-        }
-        return true;
-    }
     static bool Eligible(string name){
         if(Regex.IsMatch(name,@"setup|dxweb|(?:msvc|directx|runtime|webview|installer|ue4prereq|unpack|service|redistributable|dependenc|vcredist|cleanup|repair|\.tmp\.exe)|^(?:7za|curl|cmd|steamcmd|powershell|msiexec|regsvr32|regedit|rundll32|explorer|taskkill|pythonw|node|git|java|dotnet|werfault|elevate)\.exe$",RegexOptions.IgnoreCase))return false;
         return GameEvent.Valid(name)&&!Regex.IsMatch(name,@"^(?:game|nw|javaw?|play|main|start|client|server|launcher\d*|UE[45]Game.*|test|setup.*|unins.*|python.*|dotnet|msiexec|explorer|msedge|cmd|powershell|rundll32|7z|chrome|ffmpeg|elevate|notification_helper|start_protected_game|steam|steamwebhelper|unity.*|vc_redist.*|dxsetup|unrealcef.*|EOS.*|RiotClient.*|Epic.*Launcher.*)\.exe$|crash|helper|bootstrap|anti.?cheat|battl.?eye|install|redist|prereq|updat|repair|unins|launcher|config|editor|benchmark|server|reporter|patcher|overlay|unrealengine|shadercompile|_BE\.exe",RegexOptions.IgnoreCase);
     }
     // Only inspect a new game's root and a bounded set of usual binary directories.
-    static IEnumerable<string> Executables(string root){
+    IEnumerable<string> Executables(string root){
         var q=new Queue<Tuple<string,int>>();q.Enqueue(Tuple.Create(root,0));
         int left=64;
         while(q.Count>0&&left-->0){
             var pair=q.Dequeue();
-            foreach(string path in Directory.EnumerateFiles(pair.Item1,"*.exe").Take(120)){
-                if(Eligible(Path.GetFileName(path))&&(File.GetAttributes(path)&FileAttributes.ReparsePoint)==0&&new FileInfo(path).Length>0)yield return path;
+            foreach(string path in Filter.Children(pair.Item1,false,".exe").Take(120)){
+                if(Eligible(Path.GetFileName(path)))yield return path;
             }
             if(pair.Item2>=5)continue;
-            foreach(string sub in Directory.EnumerateDirectories(pair.Item1).Take(100)){
+            foreach(string sub in Filter.Children(pair.Item1,true).Take(100)){
                 string n=Path.GetFileName(sub);
                 if(n.StartsWith(".")||Regex.IsMatch(n,@"(_Data$|^Engine$|^support$|redist|^tools?$|^extras$|anti.?cheat|installer|battl.?eye|^content$|^assets$|^data$|^logs$|^dlc$|^localization$|^cache$|^movies$|^audio$|^resources$|^node_modules$|^jre$)",RegexOptions.IgnoreCase))continue;
-                if((File.GetAttributes(sub)&FileAttributes.ReparsePoint)==0)q.Enqueue(Tuple.Create(sub,pair.Item2+1));
+                q.Enqueue(Tuple.Create(sub,pair.Item2+1));
             }
         }
     }
     internal void Consider(string store,string title,string dir,string preferred=null){
-        if(!Local(dir))return;
+        if(!Filter.Permits(dir)){Filter.Refused++;return;}
         try{
-            dir=Path.GetFullPath(dir).TrimEnd('\\');
-            if(known.Contains(dir)||!roots.Add(dir)||!Directory.Exists(dir)||!Ordinary(dir))return;
+            dir=dir.Replace('/','\\').TrimEnd('\\');
+            if(known.Contains(dir)||!roots.Add(dir))return;
             string folder=Path.GetFileName(dir);
             if(String.IsNullOrWhiteSpace(title))title=folder;
             title=Regex.Replace(title,@"[\p{C}\s]+"," ").Trim();
@@ -108,25 +100,23 @@ sealed class Library {
             if(CI.Equals(Path.GetFileName(choices[0]),"np21nt.exe"))title="Neko Project 21";
             foreach(string file in choices)names.Add(Path.GetFileName(file));
             Items.Add(new FoundTitle{Title=title,Store=store,Root=dir,Files=choices.ToArray()});
-        }catch(Exception){Errors++;}
+        }catch(Exception){failures++;}
     }
     internal void Steam(string steam){
-        if(!Local(steam))return;
+        if(!Filter.Permits(steam)){Filter.Refused++;return;}
         string sd=Path.Combine(steam,"steamapps");
-        if(!Directory.Exists(sd)||!Ordinary(sd))return;
-        foreach(string acf in Directory.EnumerateFiles(sd,"appmanifest_*.acf")){
+        foreach(string acf in Filter.Children(sd,false,".acf","appmanifest_")){
             try{
-                if(new FileInfo(acf).Length>4194304)continue;
-                string content=File.ReadAllText(acf);
+                string content=Filter.Read(acf,4194304);if(content==null)continue;
                 Func<string,string> find=k=>Regex.Match(content,"\""+k+"\"\\s*\"([^\"\\r\\n]*)\"",RegexOptions.IgnoreCase).Groups[1].Value;
                 int flags;if(!int.TryParse(find("StateFlags"),out flags)||(flags&4)==0)continue;
                 string leaf=find("installdir");
                 if(String.IsNullOrEmpty(leaf)||leaf.IndexOfAny(Path.GetInvalidFileNameChars())>=0||leaf=="."||leaf=="..")continue;
                 Consider("Steam",find("name"),Path.Combine(sd,"common",leaf),find("name").StartsWith("001 Game Creator",StringComparison.OrdinalIgnoreCase)?"Steam001.exe":null);
-            }catch(Exception){Errors++;}
+            }catch(Exception){failures++;}
         }
     }
-    void Try(Action a){try{a();}catch(Exception){Errors++;}}
+    void Try(Action a){try{a();}catch(Exception){failures++;}}
     void Installed(string store,string keyPath,string field){
         using(var key=Registry.LocalMachine.OpenSubKey(@"SOFTWARE\WOW6432Node\"+keyPath)){
             if(key==null)return;
@@ -149,41 +139,48 @@ sealed class Library {
         Consider("Epic Games",get("DisplayName"),data.ContainsKey("dir")?get("dir"):get("InstallLocation"),Path.GetFileName(exe));
     }
     internal void Root(string store,string root){
-        if(!Local(root)||!Directory.Exists(root)||!Ordinary(root))return;
-        foreach(var d in Directory.EnumerateDirectories(root).Take(1000))Consider(store,null,d);
+        foreach(var d in Filter.Children(root,true).Take(1000))Consider(store,null,d);
     }
-    internal Library Find(string dir){
+    internal Library Find(string dir,bool launchers=true){
+        if(!Filter.Active)return this;
+        if(launchers)FindLaunchers();
+        string source=Filter.Read(Path.Combine(dir,"Bibliotheques.tsv"));
+        if(source!=null)foreach(string line in source.Split('\n')){
+            string[] f=line.TrimEnd('\r').Split('\t');
+            if(f.Length==2&&f[0].Length>0)Try(()=>Root(f[0],f[1]));
+        }
+        return this;
+    }
+    static string Folder(Environment.SpecialFolder folder){
+        return Environment.GetFolderPath(folder,Environment.SpecialFolderOption.DoNotVerify);
+    }
+    void FindLaunchers(){
         var steam=new HashSet<string>(CI);
         Try(delegate{
             string s=Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam","SteamPath",null) as string;
-            if(!Local(s))return;steam.Add(s);
+            if(!Filter.Permits(s)){Filter.Refused++;return;}steam.Add(s);
             var lib=Path.Combine(s,"steamapps","libraryfolders.vdf");
-            if(File.Exists(lib))foreach(Match m in Regex.Matches(File.ReadAllText(lib),"\"path\"\\s*\"([^\"\\r\\n]+)\""))steam.Add(m.Groups[1].Value.Replace(@"\\",@"\"));
+            string listing=Filter.Read(lib);
+            if(listing!=null)foreach(Match m in Regex.Matches(listing,"\"path\"\\s*\"([^\"\\r\\n]+)\""))steam.Add(m.Groups[1].Value.Replace(@"\\",@"\"));
         });
         foreach(var s in steam)Try(()=>Steam(s));
         Try(delegate{
-            var jsonl=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"com.epicgames.eglv2\installations.jsonl");
-            if(File.Exists(jsonl))foreach(string row in File.ReadLines(jsonl).Where(x=>x.Contains("launchExecutable")))Try(()=>Epic(row));
+            var jsonl=Filter.Read(Path.Combine(Folder(Environment.SpecialFolder.LocalApplicationData),@"com.epicgames.eglv2\installations.jsonl"));
+            if(jsonl!=null)foreach(string row in jsonl.Split('\n').Where(x=>x.Contains("launchExecutable")))Try(()=>Epic(row));
         });
         Try(delegate{
-            var path=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),@"Epic\EpicGamesLauncher\Data\Manifests");
-            if(Directory.Exists(path))foreach(var f in Directory.EnumerateFiles(path,"*.item"))Try(()=>Epic(File.ReadAllText(f)));
+            var path=Path.Combine(Folder(Environment.SpecialFolder.CommonApplicationData),@"Epic\EpicGamesLauncher\Data\Manifests");
+            foreach(var f in Filter.Children(path,false,".item"))Try(()=>{string json=Filter.Read(f);if(json!=null)Epic(json);});
         });
         Try(()=>Installed("GOG",@"GOG.com\Games","path"));
         Try(()=>Installed("Ubisoft",@"Ubisoft\Launcher\Installs","InstallDir"));
         Try(()=>Installed("EA","EA Games","Install Dir"));
-        Try(()=>Root("itch.io",Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),@"itch\apps")));
+        Try(()=>Root("itch.io",Path.Combine(Folder(Environment.SpecialFolder.ApplicationData),@"itch\apps")));
         Try(()=>Root("Riot",Path.Combine(Path.GetPathRoot(Environment.SystemDirectory),"Riot Games")));
         foreach(var pf in new[]{Environment.SpecialFolder.ProgramFilesX86,Environment.SpecialFolder.ProgramFiles}){
-            var ps=Path.Combine(Environment.GetFolderPath(pf),"PCSX2");
+            var ps=Path.Combine(Folder(pf),"PCSX2");
             Consider("Autres","PCSX2",ps,"pcsx2.exe");
         }
-        string source=Path.Combine(dir,"Bibliotheques.tsv");
-        if(File.Exists(source))foreach(string line in File.ReadLines(source)){
-            string[] f=line.Split('\t');
-            if(f.Length==2&&f[0].Length>0)Try(()=>Root(f[0],f[1]));
-        }
-        return this;
     }
 }
 enum SearchMode { Interval, Windows, Launch, Manual }
@@ -231,6 +228,8 @@ partial class Games {
     internal static int Inventory(){
         using(var g=new Games(AppDomain.CurrentDomain.BaseDirectory,Console.WriteLine)){
             var scan=new Library(g.Dir,g.labels.Keys.Concat(g.Names)).Find(g.Dir);
+            Console.WriteLine(scan.Filter.Audit);
+            if(!scan.Filter.Active)return 2;
             foreach(var x in scan.Items)Console.WriteLine(x+" • "+Category.Guess(x.Key));
             Console.WriteLine("Candidats : "+scan.Items.Count+" / Erreurs : "+scan.Errors);
             foreach(var c in g.Titles.GroupBy(Category.Guess))Console.WriteLine(c.Key+" : "+c.Count());
@@ -255,10 +254,17 @@ partial class Games {
                 LastSearch=new DateTime(t,DateTimeKind.Utc);
         }catch(Exception ex){log("Dernière recherche illisible • "+ex.GetType().Name);}
     }
+    void SaveOptions(bool auto,bool reports,SearchPlan plan,bool block,bool closeAfter){
+        var lines=new List<string>{auto?"auto":"validation",reports?"markdown":"sans-rapports",plan.Encode()};
+        if(block)lines.Add("bloquer-win-g");
+        if(closeAfter)lines.Add("fermer-apres-win-g");
+        Save(Path.Combine(Dir,"Preferences.txt"),lines);
+    }
     internal void Options(bool auto,bool reports,SearchPlan plan=null){
         plan=plan??Plan;
-        Save(Path.Combine(Dir,"Preferences.txt"),new[]{auto?"auto":"validation",reports?"markdown":"sans-rapports",plan.Encode()});
+        SaveOptions(auto,reports,plan,BlockWinG,CloseAfterWinG);
         Auto=auto;Reports=reports;Plan=plan;Revision++;
+        if(!Reports)ClearPerformance();
     }
     internal string ReportDir{get{return Path.Combine(Dir,"Rapports");}}
     static string Safe(string s){
@@ -266,7 +272,7 @@ partial class Games {
         return Regex.Replace(s,@"[\p{C}\x60<>\[\]!]"," ").Trim();
     }
     internal void Report(GameEvent e,string existing=null){
-        if(!Reports||!(e.Kind==GameEvent.Crash||e.Kind==GameEvent.Hang||e.Kind==GameEvent.Slow))return;
+        if(!Reports||!(e.Kind==GameEvent.Crash||e.Kind==GameEvent.Hang||e.Kind==GameEvent.Slow||e.Kind==GameEvent.Stutter))return;
         try{
             string title=Label(e.App);
             var prior=(IsShell(e.App)?shellEvents:Rows).Where(x=>x!=e&&x.At<e.At&&x.Kind==e.Kind&&CI.Equals(Label(x.App),title)).OrderByDescending(x=>x.At).ToList();
@@ -283,9 +289,11 @@ partial class Games {
                 md.Add("");md.Add("## Chaîne d’attente");md.Add("");
                 md.Add(Safe(e.Note));md.Add("");md.Add("Les modules indiqués sont les points de départ des tâches. Leur présence ne prouve pas la cause du blocage.");
             }
+            if(!IsShell(e.App))PerformanceReport(e,md);
             md.Add("");md.Add("## Limites du diagnostic");md.Add("");
-            md.Add(e.Kind==GameEvent.Slow?"Windows a signalé une fenêtre sans réponse pendant au moins "+(IsShell(e.App)?"20":"30")+" secondes. Un chargement peut suffire.":"Le module signalé désigne le contexte de l’erreur. Il ne prouve pas sa cause.");
-            md.Add("");md.Add("Rapport local de Veille Explorateur 1.6.2. Vérifier les informations avant partage.");
+            md.Add(e.Kind==GameEvent.Stutter?"L’heure indiquée correspond au signalement ou à la détection. Les saccades sont comptées séparément des plantages et des gels.":
+                e.Kind==GameEvent.Slow?"Windows a signalé une fenêtre sans réponse pendant au moins "+(IsShell(e.App)?"20":"30")+" secondes. Un chargement peut suffire.":"Le module signalé désigne le contexte de l’erreur. Il ne prouve pas sa cause.");
+            md.Add("");md.Add("Rapport local de Veille Explorateur 1.6.7. Vérifier les informations avant partage.");
             Directory.CreateDirectory(ReportDir);
             string file=existing??Path.Combine(ReportDir,e.At.ToString("yyyyMMdd-HHmmss-fff")+"-"+e.Record+"-"+Guid.NewGuid().ToString("N").Substring(0,8)+".md");
             Save(file,md);e.ReportPath=file;
@@ -298,16 +306,24 @@ partial class Games {
         }catch{MessageBox.Show("Dossier inaccessible\n"+ReportDir);}
     }
     internal Task<Library> Scanning;
+    internal Volumes Filter;
+    internal readonly Dictionary<string,string> locations=new Dictionary<string,string>(CI);
+    internal string LocationStatus(string name){
+        string path;
+        if(!locations.TryGetValue(name,out path))return "Ajout manuel";
+        return Filter.Permits(path)?path.Substring(0,2):"Non actualisé"+(Volumes.Local(path)?" • "+path.Substring(0,2):"");
+    }
     internal List<FoundTitle> Pending=new List<FoundTitle>();
     internal string Result="";
     internal bool Editing;
     bool manualScan;
     long earliestSearch=20000;
+    internal bool IncludeLaunchers=true;
     internal void StartSearch(bool manual){
         if(Scanning!=null||Editing)return;
         var ids=labels.Keys.Concat(Names).ToArray();
         Result="Recherche en cours…";manualScan=manual;
-        Scanning=Task.Run(()=>new Library(Dir,ids).Find(Dir));
+        Scanning=Task.Run(()=>new Library(Dir,ids).Find(Dir,IncludeLaunchers));
     }
     internal void Discover(long now){
         if(Editing)return;
@@ -319,6 +335,12 @@ partial class Games {
         var task=Scanning;Scanning=null;
         try{
             var result=task.GetAwaiter().GetResult();
+            Filter=result.Filter;Revision++;
+            log("Volumes • "+Filter.Audit);
+            if(!Filter.Active){
+                Pending.Clear();Result=Filter.Summary;earliestSearch=Int64.MaxValue;
+                return;
+            }
             Pending=result.Items.OrderBy(x=>x.Key,StringComparer.CurrentCultureIgnoreCase).ToList();
             int n=Pending.Count;
             if(Auto&&n>0)Include(Pending.ToList());
@@ -336,7 +358,11 @@ partial class Games {
     internal void Include(List<FoundTitle> additions){
         if(additions.Count==0)return;
         string path=Path.Combine(Dir,"Decouvertes.tsv");
-        var lines=File.Exists(path)?File.ReadAllLines(path).ToList():new List<string>{"Plateforme\tJeu\tExécutable\tFichier"};
+        var current=Volumes.Load(Dir);
+        if(!current.Active||additions.SelectMany(x=>x.Files).Any(x=>!current.Permits(x)))throw new IOException("Volumes à vérifier");
+        var existing=current.Read(path);
+        if(existing==null&&(current.Refused+current.Links+current.Errors>0))throw new IOException("Catalogue indisponible");
+        var lines=existing!=null?existing.TrimEnd('\r','\n').Split('\n').Select(x=>x.TrimEnd('\r')).ToList():new List<string>{"Plateforme\tJeu\tExécutable\tFichier"};
         var accepted=new Dictionary<string,string>(CI);
         var set=new HashSet<string>(Names,CI);
         foreach(var entry in additions)foreach(var file in entry.Files){
@@ -350,16 +376,19 @@ partial class Games {
             try{if(File.Exists(config))Configure(set,Enabled,Silent,Rules,Categories);}
             catch{Save(path,lines.Take(lines.Count-accepted.Count));throw;}
             foreach(var kv in accepted)labels[kv.Key]=kv.Value;
+            foreach(var file in additions.SelectMany(x=>x.Files))
+                if(accepted.ContainsKey(Path.GetFileName(file)))locations[Path.GetFileName(file)]=file;
             Names=set;Resolve();Revision++;
         }
         Pending.RemoveAll(additions.Contains);
     }
     internal void Preferences(Func<bool> paused,Action<Form> verify=null){
-        using(var form=new Form{Text="Paramètres du logiciel",StartPosition=FormStartPosition.CenterScreen,ClientSize=new Size(660,532),
+        using(var form=new Form{Text="Paramètres du logiciel",StartPosition=FormStartPosition.CenterScreen,ClientSize=new Size(660,586),
             FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,MinimizeBox=false,Font=new Font("Segoe UI",10),AutoScaleMode=AutoScaleMode.Dpi})
+        using(var tips=new ToolTip{InitialDelay=450,ReshowDelay=150,AutoPopDelay=15000})
         using(var tick=new Timer()){
             var auto=new CheckBox{Left=18,Top=18,Width=610,Text="Ajouter automatiquement les nouveaux titres détectés",Checked=Auto};
-            var reports=new CheckBox{Left=18,Top=53,Width=610,Text="Créer un rapport Markdown local après un plantage ou un blocage",Checked=Reports};
+            var reports=new CheckBox{Left=18,Top=53,Width=610,Text="Rapports locaux et analyse des superpositions en jeu",Checked=Reports};
             var title=new Label{Left=18,Top=91,Width=620,Height=24,Text="Fréquence de recherche des nouveaux jeux"};
             var mode=new ComboBox{Name="Mode",Left=18,Top=119,Width=333,DropDownStyle=ComboBoxStyle.DropDownList};
             mode.Items.AddRange(new[]{"À intervalle régulier","À chaque redémarrage de Windows","À chaque lancement de Veille","Manuellement uniquement"});
@@ -370,12 +399,42 @@ partial class Games {
             var note=new Label{Left=18,Top=155,Width=625,Height=48};
             var find=new Button{Left=18,Top=210,Width=190,Height=34,Text="Rechercher maintenant"};
             var label=new Label{Left=222,Top=213,Width=418,Height=46};
-            var pending=new CheckedListBox{Left=18,Top=260,Width=622,Height=193,HorizontalScrollbar=true,CheckOnClick=true,IntegralHeight=false};
-            var accept=new Button{Left=18,Top=474,Width=195,Height=36,Text="Ajouter la sélection"};
-            var open=new Button{Left=230,Top=474,Width=195,Height=36,Text="Ouvrir les rapports"};
-            var close=new Button{Left=520,Top=474,Width=120,Height=36,Text="Fermer",DialogResult=DialogResult.OK};
-            form.Controls.AddRange(new Control[]{auto,reports,title,mode,amount,unit,note,find,label,pending,accept,open,close});
-            bool restoring=false;
+            var volumes=new Label{Left=18,Top=257,Width=622,Height=39,AutoEllipsis=true,ForeColor=Color.FromArgb(0,95,108)};
+            form.Controls.Add(volumes);
+            var pending=new CheckedListBox{Left=18,Top=300,Width=622,Height=110,HorizontalScrollbar=true,CheckOnClick=true,IntegralHeight=false};
+            var block=new CheckBox{Name="BloquerWinG",Left=18,Top=418,Width=620,Height=30,
+                Text="Filtrer Win + G (Windows peut parfois quand même ouvrir la Game Bar)",Checked=BlockWinG};
+            var after=new CheckBox{Name="FermerApresWinG",Left=18,Top=449,Width=620,Height=30,
+                Text="Fermer automatiquement les nouveaux composants de la Game Bar après Win + G",Checked=CloseAfterWinG};
+            var status=new Label{Name="EtatWinG",Left=18,Top=483,Width=622,Height=41,ForeColor=Color.FromArgb(0,95,108)};
+            var accept=new Button{Left=18,Top=528,Width=164,Height=36,Text="Ajouter la sélection"};
+            var open=new Button{Left=192,Top=528,Width=146,Height=36,Text="Voir les rapports"};
+            var gameBar=new Button{Name="GameBar",Left=348,Top=528,Width=178,Height=36,Text=GameBarControl.Caption,TabIndex=10};
+            tips.SetToolTip(block,block.Text+"\nLe filtre seul laisse les widgets ouverts.");
+            tips.SetToolTip(after,after.Text+"\nPendant 4 secondes, Vigie cible les nouvelles instances vérifiées.\nUn flux ou un enregistrement peut être interrompu.");
+            tips.SetToolTip(gameBar,"Vérifier les composants ouverts de la Game Bar et demander confirmation avant de les arrêter.");
+            status.TextChanged+=delegate{tips.SetToolTip(status,status.Text);};
+            gameBar.Click+=delegate{GameBarControl.Ask(form,log,()=>Filtering);};
+            form.Controls.Add(gameBar);
+            var close=new Button{Left=536,Top=528,Width=104,Height=36,Text="Fermer",DialogResult=DialogResult.OK};
+            form.Controls.AddRange(new Control[]{auto,reports,title,mode,amount,unit,note,find,label,pending,block,after,status,accept,open,close});
+            bool restoring=false,confirming=false;
+            EventHandler changeWinG=delegate{
+                if(restoring||(block.Checked==BlockWinG&&after.Checked==CloseAfterWinG))return;
+                confirming=true;
+                if(after.Checked&&!CloseAfterWinG&&MessageBox.Show(form,
+                    "Après chaque Win + G, Vigie forcera pendant 4 secondes l’arrêt des nouvelles instances vérifiées de GameBar.exe, GameBarFTServer.exe et EdgeGameAssist.exe.\n\nUn flux ou un enregistrement peut être interrompu. Les instances déjà ouvertes seront conservées.\n\nActiver ce réglage sans autre confirmation à chaque appui ?",
+                    "Fermeture automatique",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){
+                    confirming=false;restoring=true;after.Checked=false;restoring=false;return;
+                }
+                confirming=false;
+                try{ChangeWinG(block.Checked,after.Checked);}
+                catch(Exception ex){
+                    restoring=true;block.Checked=BlockWinG;after.Checked=CloseAfterWinG;restoring=false;
+                    MessageBox.Show(form,"Modification du filtre impossible. "+ex.GetBaseException().Message,"Vigie");
+                }
+            };
+            block.CheckedChanged+=changeWinG;after.CheckedChanged+=changeWinG;
             Action restore=delegate{
                 restoring=true;auto.Checked=Auto;reports.Checked=Reports;
                 mode.SelectedIndex=(int)Plan.Mode;unit.SelectedIndex=Plan.Unit;
@@ -384,7 +443,12 @@ partial class Games {
             };
             restore();
             Action draw=delegate{
+                restoring=true;block.Checked=BlockWinG;after.Checked=CloseAfterWinG;restoring=false;
+                status.Text=(BlockWinG||CloseAfterWinG)&&!Listening?"Détection indisponible. Décoche puis recoche pour réessayer.":
+                    WinGStatus??(CloseAfterWinG?"Fermeture automatique active pendant 4 secondes après chaque appui.\nLes flux et les enregistrements peuvent être interrompus.":
+                    "Fermeture automatique désactivée.\nPour les widgets déjà ouverts, utilise « "+GameBarControl.Caption+" ».");
                 amount.Enabled=unit.Enabled=Plan.Mode==SearchMode.Interval;
+                volumes.Text="Volumes.txt   •   "+Filter.Summary;
                 note.Text=(Plan.Mode==SearchMode.Manual?"Seul le bouton ci-dessous lance une recherche.":"Les recherches automatiques attendent la fin du jeu détecté.")+
                     "\nRéglages enregistrés immédiatement."+(LastSearch==DateTime.MinValue?"":"  Dernière recherche le "+LastSearch.ToLocalTime().ToString("dd/MM/yyyy à HH:mm")+".");
                 string state=Result;
@@ -426,7 +490,7 @@ partial class Games {
                 try{Include(chosen);Result=Pending.Count==0?"Sélection ajoutée":Pending.Count+(Pending.Count==1?" titre à valider":" titres à valider");draw();}
                 catch{MessageBox.Show(form,"Impossible d’enregistrer les nouveaux titres.");}
             };
-            form.CancelButton=close;draw();tick.Interval=600;tick.Tick+=delegate{draw();};tick.Start();
+            form.CancelButton=close;draw();tick.Interval=600;tick.Tick+=delegate{if(!restoring&&!confirming)draw();};tick.Start();
             if(verify==null)form.ShowDialog();else verify(form);
         }
     }

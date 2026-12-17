@@ -1,4 +1,4 @@
-﻿// Veille Explorateur - application locale WinForms pour le compte courant.
+// Veille Explorateur - application locale WinForms pour le compte courant.
 // Compilation x64 .NET Framework. Aucun service, aucune élévation.
 using System;
 using System.IO;
@@ -176,7 +176,7 @@ class Incident {
 
 }
 class Guard : ApplicationContext {
-    const string Title="Veille Explorateur 1.6.2";
+    const string Title="Veille Explorateur 1.6.7";
     readonly Games games=new Games(Dir,Log);
     readonly ToolStripMenuItem gameItem=new ToolStripMenuItem("Jeux et incidents…");
     GameView view;
@@ -249,6 +249,10 @@ class Guard : ApplicationContext {
         menu.Items.Add("Ouvrir le journal",null,delegate{ShowFile("Journal.log");});
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(gameItem);
+        var stutter=new ToolStripMenuItem("Signaler des saccades");
+        menu.Items.Add(stutter);
+        menu.Items.Add(GameBarControl.Caption,null,delegate{GameBarControl.Ask(null,Log,()=>games.Filtering);});
+        menu.Opening+=delegate{games.FillStutters(stutter,paused);};
         gameItem.Click+=delegate{
             if(view==null||view.IsDisposed)view=new GameView(games,Tick,delegate{return paused;});
             view.Show();view.WindowState=FormWindowState.Normal;view.Activate();
@@ -277,7 +281,9 @@ class Guard : ApplicationContext {
         SystemEvents.SessionEnding+=Ending;
         SystemEvents.SessionSwitch+=Switched;
         timer.Interval=5000;timer.Tick+=delegate{Tick();};timer.Start();
-        Log("Démarrage 1.6.2. Bureau PID "+Win.Desktop+", barre des tâches PID "+Win.Tray+".");
+        Log("Démarrage 1.6.7. Bureau PID "+Win.Desktop+", barre des tâches PID "+Win.Tray+".");
+        Log("Découverte • "+games.Filter.Summary);
+        games.StartWinG();
         Tick();
     }
     void Ending(object sender,SessionEndingEventArgs args){ending=true;}
@@ -412,6 +418,7 @@ class Guard : ApplicationContext {
             Console.SetOut(new StreamWriter(Console.OpenStandardOutput(),new UTF8Encoding(false)){AutoFlush=true});
             if(args[0]=="--test"){Test();Games.Test();return 0;}
             if(args[0]=="--jeux")return Games.Verify();
+            if(args[0]=="--volumes")return VolumeId.Describe();
             if(args[0]=="--inventaire")return Games.Inventory();
             if(args[0]=="--etat"){
                 Console.WriteLine("Session active : "+Win.Active()+", bureau : "+Win.Desktop+", barre : "+Win.Tray);

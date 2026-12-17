@@ -14,7 +14,11 @@
 !/Construire.ps1
 !/VeilleExplorateur.cs
 !/Jeux.cs
+!/Superpositions.cs
+!/GameBar.cs
+!/FiltreWinG.cs
 !/Bibliotheques.cs
+!/Volumes.cs
 !/Verification.cs
 !/.github/
 /.github/*

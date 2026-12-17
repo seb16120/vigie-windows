@@ -4,11 +4,78 @@ using System.Linq;
 using System.Windows.Forms;
 using System.Drawing;
 using System.Diagnostics;
+using System.Collections.Generic;
 namespace VeilleExplorateur {
 class Verification {
     static void Check(bool ok,string message){if(!ok)throw new Exception(message);}
+    static VolumeId LocalTestVolume(string dir){
+        var volume=VolumeId.Snapshot().Single(v=>v.Letter==dir.Substring(0,2).ToUpperInvariant());
+        File.WriteAllText(Path.Combine(dir,"Volumes.txt"),volume.Rule(false));
+        return volume;
+    }
+    static void CheckVolumes(string dir){
+        Directory.CreateDirectory(dir);
+        var local=LocalTestVolume(dir);
+        var blocked=new VolumeId{Letter="X:",Volume=Guid.NewGuid().ToString(),Partition=new string('A',64),Disk=new string('B',64)};
+        var rules=new[]{local.Rule(false),blocked.Rule(true)};
+        string config=Path.Combine(dir,"Volumes.txt");
+        File.WriteAllLines(config,rules);
+        var map=new System.Collections.Generic.List<VolumeId>{local,blocked};
+        var changed=new VolumeId{Letter="Y:",Volume=blocked.Volume,Partition=blocked.Partition,Disk=blocked.Disk};
+        map.Remove(blocked);map.Add(changed);
+        Check(!Volumes.Parse(rules.Concat(new[]{changed.Rule(false)}),map).Permits(@"Y:\game"),"Lettre réaffectée");
+        changed.Volume=Guid.NewGuid().ToString();changed.Partition=new string('C',64);
+        Check(!Volumes.Parse(rules.Concat(new[]{changed.Rule(false)}),map).Permits(@"Y:\game"),"Même disque, autre partition");
+        var oldLetter=new VolumeId{Letter="X:",Volume=Guid.NewGuid().ToString(),Partition=new string('D',64),Disk=new string('F',64)};
+        map.Add(oldLetter);
+        Check(!Volumes.Parse(rules.Concat(new[]{oldLetter.Rule(false)}),map).Permits(@"X:\game"),"Lettre de secours conservée");
+        Check(!Volumes.Parse(rules.Concat(new[]{"?"}),map).Active,"Configuration invalide");
+        var filter=Volumes.Parse(rules,map);
+        foreach(string path in new[]{@"X:\games",@"x:/test",@"Z:\inconnu",@"\\?\X:\jeu",@"\\serveur\jeu",dir+@"\..\jeu",dir+@"\test:autre"}){
+            Check(!filter.Permits(path)&&filter.Read(path)==null&&!filter.Children(path,true).Any(),"Refus avant accès");
+        }
+        Check(filter.Opened==0&&filter.Refused==14,"Aucune ouverture exclue");
+        var library=new Library(dir,new string[0],filter);
+        int before=filter.Opened;
+        library.Steam(@"X:\Steam");
+        library.Consider("Test","Test",@"X:\Game");
+        library.Root("Test",@"X:\Games");
+        Check(filter.Opened==before,"Référence exclue de lanceur");
+        string indirect=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"TestIndirect");
+        if(Directory.Exists(indirect)){
+            string nested=Path.Combine(indirect,"Lien","Donnees");
+            Check(filter.Read(Path.Combine(nested,"test.txt"))==null&&!filter.Children(nested,false).Any(),"Jonction intermédiaire");
+            Check(!filter.Children(Path.Combine(indirect,"Lien"),true).Any(),"Jonction terminale");
+            Check(filter.Read(Path.Combine(indirect,"Cible","Donnees","test.txt"))=="temoin","Témoin direct");
+            Console.WriteLine("OK - jonctions ignorées et témoin direct lisible.");
+        }
+        string folder=Path.Combine(dir,"Bibliotheque"),title=Path.Combine(folder,"Planete");
+        Directory.CreateDirectory(title);
+        File.WriteAllText(Path.Combine(title,"Planete.exe"),"données fictives");
+        File.WriteAllLines(Path.Combine(dir,"Catalogue.tsv"),new[]{"Entête","Test\tAncien\tAncien.exe\tX:\\Games\\Ancien.exe"});
+        File.WriteAllLines(Path.Combine(dir,"Bibliotheques.tsv"),new[]{"Test\tX:\\Games","Test\tZ:\\Absent","Test\t"+folder});
+        foreach(bool manual in new[]{false,true}){
+            using(var g=new Games(dir,Console.WriteLine)){
+                g.IncludeLaunchers=false;
+                Check(g.Tracks("Ancien.exe")&&g.LocationStatus("Ancien.exe").Contains("Non actualisé"),"Suivi du catalogue exclu");
+                if(manual)g.StartSearch(true);else g.Discover(30000);
+                Check(g.Scanning!=null&&g.Scanning.Wait(10000),"Fin du test");
+                var scan=g.Scanning.Result;
+                Check(scan.Filter.Refused>=2&&scan.Errors==0,"Filtre automatique et manuel • "+scan.Filter.Audit+" erreurs "+scan.Errors);
+                g.Discover(31000);
+                Check(g.Count==2&&g.Tracks("Planete.exe"),"Découverte autorisée et maintien du catalogue");
+            }
+        }
+        File.WriteAllText(config,"configuration invalide");
+        using(var g=new Games(dir,Console.WriteLine)){
+            g.IncludeLaunchers=false;g.StartSearch(true);g.Scanning.Wait();
+            Check(!g.Scanning.Result.Filter.Active&&g.Scanning.Result.Filter.Opened==0&&g.Count==2,"Repli fermé");
+        }
+        Console.WriteLine("OK 1.6.3 - exclusion avant accès, changement de lettre, autre partition, identité incertaine, manuel, automatique, catalogue, relance.");
+    }
     static void CheckSchedule(string dir){
         Directory.CreateDirectory(dir);
+        LocalTestVolume(dir);
         File.WriteAllLines(Path.Combine(dir,"Preferences.txt"),new[]{"validation","sans-rapports"});
         var utc=DateTime.UtcNow;
         var up=TimeSpan.FromHours(6);
@@ -43,6 +110,9 @@ class Verification {
             g.Preferences(()=>false,form=>{
                 Open(form);
                 var mode=(ComboBox)form.Controls["Mode"];
+                var button=(Button)form.Controls["GameBar"];
+                Check(button.Visible&&button.Text==GameBarControl.Caption&&button.Right<=form.ClientSize.Width&&
+                    !form.Controls.OfType<Button>().Any(b=>b!=button&&b.Bounds.IntersectsWith(button.Bounds)),"Bouton Game Bar");
                 var n=form.Controls.OfType<NumericUpDown>().Single();
                 var u=(ComboBox)form.Controls["Unite"];
                 Check(!n.Enabled&&!u.Enabled,"Sélecteurs inactifs");
@@ -71,6 +141,7 @@ class Verification {
     }
     static void Check16(string dir){
         Directory.CreateDirectory(dir);
+        LocalTestVolume(dir);
         string lib=Path.Combine(dir,"Steam"),steam=Path.Combine(lib,"steamapps");
         var root=Path.Combine(steam,"common","Essai");
         Directory.CreateDirectory(root);
@@ -175,12 +246,178 @@ class Verification {
         }
         Console.WriteLine("OK - défauts, filtrage, exceptions, silence sans suivi, notifications autorisées, annulation et persistance.");
     }
+    static void Check165(string dir,bool testWindows){
+        Directory.CreateDirectory(dir);
+        bool held=false;
+        for(int mask=0;mask<16;mask++){
+            bool win=(mask&1)!=0,ctrl=(mask&2)!=0,alt=(mask&4)!=0,shift=(mask&8)!=0;
+            bool expected=mask==1;
+            Check(WinGFilter.FilterG(ref held,false,win,ctrl,alt,shift)==expected,"Modificateurs de G "+mask);
+            Check(WinGFilter.FilterG(ref held,false,win,ctrl,alt,shift)==expected,"Répétition "+mask);
+            Check(WinGFilter.FilterG(ref held,true,false,false,false,false)==expected&&!held,"Relâchement "+mask);
+        }
+        Check(WinGFilter.FilterG(ref held,false,true,false,false,false)&&
+            WinGFilter.FilterG(ref held,false,false,false,false,false)&&
+            WinGFilter.FilterG(ref held,true,false,false,false,false)&&!held,"Win relâché avant G");
+        Check(GameBarControl.Shortcut(true).Contains("peut rouvrir")&&GameBarControl.Shortcut(false).Contains("disponible"),"Message Game Bar");
+        long start=DateTime.UtcNow.ToFileTimeUtc(),end=start+4*TimeSpan.TicksPerSecond;
+        int calls=0;
+        Func<bool> fakeStop=delegate{calls++;return true;};
+        var passive=new GameBarControl.LaunchCheck(start,false);
+        passive.Consider(start+10,1,start+5,true,fakeStop);
+        Check(calls==0&&passive.Status.Contains("malgré"),"Le filtre seul ne ferme rien");
+        var active=new GameBarControl.LaunchCheck(start,true);
+        active.Consider(start+10,1,start-1,true,fakeStop);
+        active.Consider(start+10,2,start,true,fakeStop);
+        active.Consider(start+10,3,start+5,false,fakeStop);
+        active.Consider(start+10,4,start+11,true,fakeStop);
+        active.Consider(end,5,end-1,true,fakeStop);
+        Check(calls==0&&active.Status.Contains("déjà présents"),"Antérieur, simultané, non vérifié, futur, délai écoulé");
+        active.Consider(start+10,1,start+5,true,fakeStop);
+        active.Consider(start+11,1,start+5,true,fakeStop);
+        active.Consider(start+11,2,start+5,true,fakeStop);
+        active.Consider(end-1,3,end-2,true,fakeStop);
+        Check(calls==3&&active.Status.Contains("confirmés"),"Trois nouvelles instances, chacune une seule fois");
+        active.Consider(start+12,4,start+6,true,()=>false);
+        Check(active.Status.Contains("non confirmé"),"Échec d’arrêt visible");
+        string file=Path.Combine(dir,"Preferences.txt");
+        File.WriteAllLines(file,new[]{"validation","markdown","recherche=Windows,30,0"});
+        using(var g=new Games(dir,Console.WriteLine)){
+            Check(!g.BlockWinG&&!g.Filtering,"Désactivé après migration");
+            g.Preferences(()=>false,form=>{
+                Open(form);
+                var box=(CheckBox)form.Controls["BloquerWinG"];
+                var after=(CheckBox)form.Controls["FermerApresWinG"];
+                var status=(Label)form.Controls["EtatWinG"];
+                Check(box.Text.Contains("Windows peut parfois quand même ouvrir la Game Bar"),"Limite du filtre visible");
+                Check(status.Text.Contains("\n")&&status.Text.Contains("« Arrêter la Game Bar »")&&
+                    TextRenderer.MeasureText(status.Text,status.Font,new Size(status.Width,Int32.MaxValue),TextFormatFlags.WordBreak).Height<=status.Height,
+                    "Message Win + G complet sur deux lignes");
+                Check(after.Visible&&!after.Checked&&after.Top>box.Bottom&&after.Bottom<form.Controls["EtatWinG"].Top&&
+                    form.Controls["EtatWinG"].Bottom<form.Controls["GameBar"].Top,"Case indépendante et état");
+                Check(box.Visible&&!box.Checked&&box.Bottom<form.Controls["GameBar"].Top&&
+                    box.Top>form.Controls.OfType<CheckedListBox>().Single().Bottom,"Case Win + G");
+                using(var b=new Bitmap(form.Width,form.Height)){
+                    form.DrawToBitmap(b,new Rectangle(Point.Empty,b.Size));
+                    b.Save(Path.Combine(dir,"Parametres.png"),System.Drawing.Imaging.ImageFormat.Png);
+                }
+                if(testWindows){
+                    box.Checked=true;
+                    Check(g.BlockWinG&&g.Filtering,"Filtre activé");
+                    box.Checked=false;
+                    Check(!g.BlockWinG&&!g.Filtering&&!File.ReadAllLines(file).Contains("bloquer-win-g"),"Décochage immédiat");
+                    box.Checked=true;
+                }
+                form.Close();
+            });
+        }
+        if(!testWindows)File.AppendAllText(file,"bloquer-win-g"+Environment.NewLine);
+        var again=new Games(dir,Console.WriteLine);
+        using(again){
+            Check(again.BlockWinG&&!again.CloseAfterWinG&&!again.Listening&&!again.Auto&&again.Reports&&again.Plan.Mode==SearchMode.Windows,"Aucun arrêt automatique après migration");
+            again.Options(true,false);
+            Check(File.ReadAllLines(file).Contains("bloquer-win-g"),"Choix préservé");
+            if(testWindows){
+                again.StartWinG();again.StartWinG();
+                Check(again.Filtering,"Activation au démarrage");
+            }
+        }
+        Check(!again.Filtering,"Arrêt à la fermeture");
+        File.WriteAllLines(file,new[]{"auto","fermer-apres-win-g"});
+        using(var opt=new Games(dir,Console.WriteLine)){
+            Check(!opt.BlockWinG&&opt.CloseAfterWinG&&!opt.Listening,"Fermeture distincte sans activation de diagnostic");
+            opt.Options(false,true);
+            Check(File.ReadAllLines(file).Contains("fermer-apres-win-g")&&!File.ReadAllLines(file).Contains("bloquer-win-g"),"Fermeture mémorisée séparément");
+        }
+        Console.WriteLine("OK 1.6.7 - Win + G, interface, préférences et arrêts simulés. Pose et retrait du filtre Windows = "+testWindows);
+    }
+    static void Check164(string dir){
+        const string xbox="Microsoft.XboxGamingOverlay_8wekyb3d8bbwe",assist="Microsoft.Edge.GameAssist_8wekyb3d8bbwe";
+        foreach(var app in new[]{"GameBar.exe","GameBarFTServer.exe","EdgeGameAssist.exe"}){
+            var family=app=="EdgeGameAssist.exe"?assist:xbox;
+            string path=Path.Combine(dir,app);
+            Check(GameBarControl.Matches(app,Win.Session,family,dir,path),"Composant reconnu");
+            Check(!GameBarControl.Matches(app,Win.Session+1,family,dir,path)&&
+                !GameBarControl.Matches(app,Win.Session,"autre",dir,path)&&
+                !GameBarControl.Matches(app,Win.Session,family,dir,Path.Combine(dir,"autre",app)),"Autre session, paquet ou image");
+        }
+        Check(!GameBarControl.Matches("msedge.exe",Win.Session,assist,dir,Path.Combine(dir,"msedge.exe")),"Protection Edge");
+        GameBarControl.VerifyOnly(Console.WriteLine);
+        Directory.CreateDirectory(dir);LocalTestVolume(dir);
+        var now=DateTime.UtcNow;
+        string header="game.frametime_average,player.id,stats.duration,\n";
+        string csv=header+"0.008696,secret-test,10,\n0.027027,secret-test,10,\n";
+        bool measured;
+        var drop=LeagueFrames.Parse(csv,now,now.AddSeconds(25),now.AddSeconds(12),out measured);
+        Check(measured&&drop!=null&&drop.Before==115&&drop.After==37,"Cadences estimées");
+        Check(LeagueFrames.Parse(csv,now,now.AddSeconds(15),null,out measured)==null&&!measured,"Intervalle futur");
+        Check(LeagueFrames.Parse(csv,now,now.AddSeconds(201),null,out measured)==null&&!measured,"Mesure périmée");
+        Check(LeagueFrames.Parse(csv,now,now.AddSeconds(90),now.AddSeconds(80),out measured)==null&&measured,"Lancement éloigné");
+        Check(LeagueFrames.Parse(csv.Replace("0.027027","0.009"),now,now.AddSeconds(21),null,out measured)==null&&measured,"Variation mineure");
+        foreach(string bad in new[]{"","jeu",csv.Replace("10,","NaN,"),csv.Replace("0.027027","0"),csv.Replace("0.027027","NaN"),header+"0.01,privé,10,\n0.08,"})
+            Check(LeagueFrames.Parse(bad,now,now.AddMinutes(1),null,out measured)==null,"Données absentes ou incomplètes");
+        var names=new Dictionary<int,string>{{11,"Discord.exe"},{12,"NVIDIA Overlay.exe"},{13,"non-suivi.exe"}};
+        var visible=new HashSet<int>();
+        var timeline=new OverlayHistory();
+        Check(!timeline.Observe(now,names,visible,id=>now.AddHours(-2)),"Processus de fond");
+        visible.Add(12);
+        Check(timeline.Observe(now.AddSeconds(5),names,visible,id=>now),"Apparition de fenêtre");
+        Check(!timeline.Observe(now.AddSeconds(10),names,visible,id=>now),"Fenêtre stable");
+        names.Clear();visible.Clear();
+        timeline.Observe(now.AddSeconds(15),names,visible,id=>now);
+        string info=String.Join("\n",timeline.Describe(now.AddSeconds(18),drop));
+        Check(info.Contains("apparition proche")&&info.Contains("Discord")&&!info.Contains("non-suivi"),"Composant fermé avant incident");
+        Check(!String.Join("",timeline.Describe(now,null)).Contains("apparue"),"Pas d'apparition future");
+        Check(!String.Join("",timeline.Describe(now.AddSeconds(200),null)).Contains("NVIDIA"),"Expiration");
+        foreach(var name in new[]{"GameBar.exe","EdgeGameAssist.exe","GameOverlayUI.exe","MSI_Companion_SDK.exe","DiscordHookHelper64.exe","NVIDIA Share.exe"})
+            Check(OverlayHistory.Known(name),"Composant manquant "+name);
+        string stamp=now.ToLocalTime().ToString("yyyy-MM-dd'T'HH-mm-ss");
+        string folder=Path.Combine(dir,@"Logs\GameLogs",stamp);
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder,stamp+"_netstats.csv"),csv);
+        string exe=Path.Combine(dir,"Game",LeagueFrames.Exe);
+        File.WriteAllLines(Path.Combine(dir,"Catalogue.tsv"),new[]{"Entête","Test\tSimulation\t"+LeagueFrames.Exe+"\t"+exe});
+        using(var g=new Games(dir,Console.WriteLine))
+        using(var menu=new ToolStripMenuItem()){
+            int before=g.Filter.Opened;
+            Check(LeagueFrames.Read(g.Filter,@"X:\Jeu\Game\League of Legends.exe",now,null,out measured)==null&&g.Filter.Opened==before,"Volume exclu");
+            var playing=new Dictionary<int,string>{{42,LeagueFrames.Exe}};
+            var component=new Dictionary<int,string>{{5432101,"GameBar.exe"}};
+            g.ObservePlay(now,playing,names,visible);
+            visible.Add(5432101);
+            g.ObservePlay(now.AddSeconds(10),playing,component,visible);
+            g.ObservePlay(now.AddSeconds(25),playing,component,visible);
+            Check(g.ObservePlay(now.AddSeconds(35),playing,component,visible),"Baisse automatique");
+            var row=g.Rows.Single();
+            string report=File.ReadAllText(row.ReportPath);
+            Check(row.Kind==GameEvent.Stutter&&report.Contains("115 → 37 FPS")&&report.Contains("Xbox Game Bar")&&
+                report.Contains("apparition proche")&&!report.Contains("secret-test")&&!report.Contains(dir),"Rapport local, rapprochement et confidentialité");
+            g.ObservePlay(now.AddSeconds(40),playing,names,new HashSet<int>());
+            g.ObservePlay(now.AddSeconds(45),playing,component,visible);
+            g.ObservePlay(now.AddSeconds(55),playing,component,visible);
+            Check(!g.ObservePlay(now.AddSeconds(70),playing,component,visible)&&g.Rows.Count==1,"Anti-doublon");
+            g.FillStutters(menu,false);g.FillStutters(menu,false);
+            Check(menu.Enabled&&menu.DropDownItems.Count==1,"Commande par jeu");
+            g.Options(true,false);g.ObservePlay(now.AddSeconds(75),playing,component,visible);
+            g.FillStutters(menu,false);menu.DropDownItems[0].PerformClick();
+            Check(g.Rows.Count==2&&g.Rows[0].Source=="Signalement"&&Directory.GetFiles(g.ReportDir,"*.md").Length==1,"Signalement sans rapport");
+            g.Reset();g.FillStutters(menu,false);
+            Check(!menu.Enabled&&!String.Join("",g.Overlays.Describe(now.AddSeconds(80),null)).Contains("Game Bar"),"Pause et oubli");
+        }
+        using(var g=new Games(dir,Console.WriteLine)){
+            Check(g.Rows.Count==2&&g.Rows.All(x=>x.Kind==GameEvent.Stutter),"Persistance des signalements");
+        }
+        Console.WriteLine("OK 1.6.4 - superpositions, saccades, cadence LoL, confidentialité, exclusions, pause, historique.");
+    }
     [STAThread] static int Main(string[] args){
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         var dir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Test-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var known=Process.GetCurrentProcess().ProcessName+".exe";
+        CheckVolumes(Path.Combine(dir,"V163"));
+        Check164(Path.Combine(dir,"V164"));
+        Check165(Path.Combine(dir,"V165"),args.Contains("--test-filtre"));
         CheckSchedule(Path.Combine(dir,"V161"));
         Check16(Path.Combine(dir,"V16"));
         File.WriteAllLines(Path.Combine(dir,"Catalogue.tsv"),new[]{

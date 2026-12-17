@@ -1,8 +1,47 @@
-VEILLE EXPLORATEUR 1.6.2  |  Windows 11 • compte actuel
+VEILLE EXPLORATEUR 1.6.7  |  Windows 11 • compte actuel
 
 L’icône dans la zone de notification représente un dossier jaune avec un tracé bleu.
 Si elle est masquée, ouvre le chevron près de l’horloge.
 Un clic droit ouvre les commandes. Un double-clic affiche le journal ou examine une alerte.
+
+ARRÊTER LA GAME BAR
+
+Clique droit sur le dossier jaune ou ouvre « Paramètres du logiciel »,
+puis clique sur « Arrêter la Game Bar ». Termine d’abord tes enregistrements.
+Vérifie la liste, puis choisis Oui pour forcer l’arrêt des instances indiquées.
+Non annule la demande. Le flux et les widgets peuvent s’interrompre.
+
+Vigie vérifie la session, le paquet Microsoft et le chemin de chaque instance
+de GameBar.exe, GameBarFTServer.exe et EdgeGameAssist.exe. Les programmes
+non vérifiés sont ignorés. Edge et les jeux restent ouverts. Windows peut
+relancer ces composants, même quand le filtre est coché.
+La commande ne modifie aucun raccourci et ne désactive aucun service.
+
+WIN + G ET FERMETURE AUTOMATIQUE
+
+Dans « Paramètres du logiciel », deux cases indépendantes sont disponibles.
+Les choix sont mémorisés dans Preferences.txt et repris au lancement.
+
+« Filtrer Win + G » tente d’intercepter le raccourci. Windows peut parfois
+quand même ouvrir la Game Bar. Le filtre seul ne ferme aucun composant.
+Survole les cases ou le message sous les cases pour lire l’infobulle.
+
+« Fermer automatiquement les nouveaux composants de la Game Bar après
+Win + G » est désactivé par défaut, même si le filtre était déjà coché.
+Confirme une fois pour autoriser les arrêts suivants sans nouvelle demande.
+Un flux ou un enregistrement peut être interrompu. Après un appui détecté,
+Vigie vérifie pendant quatre secondes les trois composants indiqués plus
+haut et force l’arrêt des instances vérifiées démarrées dans cet intervalle.
+Le délai ne prouve pas l’origine du lancement. Un widget peut apparaître
+brièvement. Les instances antérieures restent ouvertes. Pour les fermer,
+utilise « Arrêter la Game Bar ». Le résultat du dernier appui détecté
+s’affiche sous les cases. Les demandes d’arrêt figurent dans le journal.
+
+Les deux touches Windows sont reconnues. G seul et les combinaisons avec
+Alt, Ctrl ou Maj restent disponibles. La pause du suivi des incidents
+laisse ces options actives. Décoche les deux cases ou quitte Vigie pour
+retirer le filtre et la détection. Aucun texte ni historique de frappe
+n’est enregistré.
 
 PARAMÈTRES DU LOGICIEL
 
@@ -43,6 +82,51 @@ s’enregistrent immédiatement sur ce PC dans Preferences.txt.
   ni le suivi ni les préférences. Si un exécutable est ambigu ou déplacé,
   utilise « Ajouter un .exe… ». La détection ne couvre pas tous les lanceurs.
 
+VOLUMES ET DÉCOUVERTE DES JEUX
+
+Dans « Paramètres du logiciel », la ligne Volumes.txt résume les règles
+effectives. « Jeux suivis » indique le volume mémorisé ou « Non actualisé »
+pour les références hors périmètre. Un jeu peut toujours être reconnu
+par son nom de processus, sans ouvrir l’exécutable sur son disque.
+
+• Les règles s’appliquent aux recherches manuelles, automatiques et à
+  --inventaire. La sélection explicite d’un fichier dans « Ajouter un .exe »
+  ouvre le sélecteur Windows. Évite de naviguer vers un disque à préserver.
+• Pour changer les règles, quitte Vigie puis ouvre Volumes.txt dans le
+  dossier du programme avec le Bloc-notes. Garde une copie privée avant
+  modification. Change uniquement le premier signe de la ligne concernée.
+  Un signe moins exclut le support, un signe plus permet la découverte
+  sur le volume identifié. Conserve les exclusions existantes. Enregistre
+  et relance Vigie, puis contrôle le résumé. Un changement de règle
+  n’interrompt pas une recherche déjà lancée.
+• Chaque ligne contient le signe, la lettre, le GUID de volume, puis les
+  empreintes des identifiants de partition et de disque. Ne partage pas
+  ce fichier. Les lignes commençant par # sont des commentaires.
+  L’exclusion prévaut pour tout le disque et pour son ancienne lettre.
+  Un volume autorisé déplacé, inconnu ou ambigu reste hors découverte.
+  Les chemins réseau, alias de lecteur, jonctions, liens et points de
+  montage ne sont pas suivis. Une bibliothèque légitime peut ainsi être
+  ignorée. Les supports non reconnus par les données locales de Windows
+  restent exclus, même si leur lettre est connue.
+• Pour une installation neuve ou un changement de disque, depuis
+  PowerShell dans le dossier du programme, crée une proposition privée
+  avec cette commande qui ne parcourt aucune bibliothèque.
+
+  .\VeilleExplorateur.exe --volumes | Out-File -Encoding utf8 -NoClobber Volumes.proposition.txt
+
+  Toutes les lignes de la proposition sont initialement exclues. Pour la
+  première configuration, conserve uniquement les autorisations voulues
+  en remplaçant le signe moins par un plus sur ces lignes, y compris celle
+  du volume local qui héberge le programme. Enregistre sous Volumes.txt.
+  Pour une configuration existante, rapproche les lignes manuellement,
+  en conservant les exclusions de supports absents. Aucune proposition
+  n’est appliquée automatiquement.
+• Si Volumes.txt est absent ou invalide, ou si le dossier du programme
+  ne peut pas être validé, seule la découverte est suspendue. La lecture
+  des paramètres et du catalogue local reste nécessaire au fonctionnement.
+  Le journal indique les décisions de Vigie. Il ne retrace pas les accès
+  au disque d’autres programmes ni ceux de Windows.
+
 RAPPORTS MARKDOWN
 
 « Rapports Markdown » ou « Rapports » ouvre le dossier local Rapports.
@@ -58,6 +142,33 @@ Il n’inclut pas les chemins d’installation ni les titres d’onglets. Pour d
 une analyse à Codex, vérifie le contenu et joins uniquement le fichier souhaité.
 Aucun envoi automatique. Les rapports restent sur le disque jusqu’à leur retrait.
 Décoche la deuxième option pour arrêter la génération des prochains rapports.
+
+SACCADES ET SUPERPOSITIONS
+
+• Clic droit sur le dossier jaune, « Signaler des saccades », puis choisis
+  le jeu suivi, en cours ou détecté dans les trois dernières minutes.
+  L’heure correspond au clic. Le signalement apparaît dans l’historique
+  même si les rapports sont désactivés. Il ne compte pas comme un plantage.
+• Avec les rapports activés, Vigie observe toutes les cinq secondes pendant
+  le jeu certains composants Xbox, Edge Game Assist, NVIDIA, Steam, Discord,
+  MSI et autres. Le rapport résume les trois minutes précédentes, y compris
+  si un composant a quitté avant l’incident. Un processus lancé ne prouve
+  pas que la superposition était affichée. Une fenêtre peut être masquée
+  par une autre ou passer inaperçue entre deux observations.
+• Pour League of Legends, si le catalogue et Volumes.txt le permettent,
+  Vigie consulte le fichier local *_netstats.csv de la partie lors d’un
+  incident et environ 25 secondes après un lancement ou une apparition
+  détectée. Elle estime les FPS par l’inverse du temps moyen par image.
+  L’heure est estimée à partir de la création du fichier et des durées
+  successives. Aucune adresse réseau ni donnée de compte ne figure au rapport.
+• Une baisse d’au moins 30 % et 10 FPS entre deux intervalles consécutifs
+  de 5 à 15 secondes peut produire une ligne « Saccades » si un composant
+  de superposition a été détecté entre 10 secondes avant le début de
+  l’intervalle et 5 secondes après sa fin. Les alertes automatiques sont
+  espacées d’au moins une minute. Les autres jeux gardent le signalement
+  manuel et la corrélation des incidents. Un fichier absent, incomplet
+  ou écrit tardivement peut empêcher la comparaison. Une coïncidence
+  temporelle ne démontre pas la cause du ralentissement.
 
 JEUX ET INCIDENTS
 
