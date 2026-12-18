@@ -14,10 +14,10 @@ using System.Xml.Linq;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Reflection;
-[assembly:AssemblyVersion("2.0.0.0")]
-[assembly:AssemblyFileVersion("2.0.0.0")]
+[assembly:AssemblyVersion("2.1.0.0")]
+[assembly:AssemblyFileVersion("2.1.0.0")]
 [assembly:AssemblyProduct("Vigie pour Windows")]
-[assembly:AssemblyTitle("Vigie pour Windows 2.0.0")]
+[assembly:AssemblyTitle("Vigie pour Windows 2.1.0")]
 
 namespace VeilleExplorateur {
 static class ProcessNames {
@@ -425,7 +425,7 @@ class GameView : Form {
     }
     internal GameView(Games games,Action settingsChanged,Func<bool> off,Action preferences=null,Action home=null){
         g=games;refresh=settingsChanged;paused=off;
-        Text="Vigie pour Windows 2.0.0  •  Jeux";StartPosition=FormStartPosition.CenterScreen;
+        Text="Vigie pour Windows 2.1.0  •  Jeux";StartPosition=FormStartPosition.CenterScreen;
         AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
         Font=new Font("Segoe UI",10);ClientSize=new Size(1020,550);MinimumSize=new Size(932,470);
         BackColor=Color.FromArgb(244,247,251);ForeColor=Color.FromArgb(22,42,66);

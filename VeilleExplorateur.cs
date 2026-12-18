@@ -190,7 +190,7 @@ class Incident {
 
 }
 class Guard : ApplicationContext {
-    const string Title="Vigie pour Windows 2.0.0";
+    const string Title="Vigie pour Windows 2.1.0";
     readonly Games games=new Games(Dir,Log);
     readonly ToolStripMenuItem gameItem=new ToolStripMenuItem("Jeux et incidents…");
     MainView view;
@@ -312,7 +312,7 @@ class Guard : ApplicationContext {
         SystemEvents.SessionEnding+=Ending;
         SystemEvents.SessionSwitch+=Switched;
         timer.Interval=5000;timer.Tick+=delegate{Tick();};timer.Start();
-        Log("Démarrage 2.0.0. Bureau PID "+Win.Desktop+", barre des tâches PID "+Win.Tray+".");
+        Log("Démarrage 2.1.0. Bureau PID "+Win.Desktop+", barre des tâches PID "+Win.Tray+".");
         Log("Découverte • "+games.Filter.Summary);
         games.StartWinG();
         var ui=SynchronizationContext.Current??new WindowsFormsSynchronizationContext();

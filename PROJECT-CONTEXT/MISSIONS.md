@@ -16,6 +16,9 @@
 | UT-13 | CodexUT | 1.9.0, conseils locaux, sélection des lecteurs, nom affiché, réouverture, interface, tests et guide | Installée après sauvegarde. Tests réussis, règles et préférences conservées, réouverture vérifiée avec une seule instance. Aucune publication |
 | UT-14 | CodexUT | Publication de la 1.9.0 et préparation de la page de soutien à la demande du mainteneur | Sources, guide et tests. Paiements inactifs en attente du choix du bénéficiaire et du lien officiel |
 | UT-15 | CodexUT | 2.0.0, suivi facultatif des logiciels classiques, interface, rapports, diagnostics, compilation, tests et guide | Tests réussis, suivi désactivé par défaut. Installée en local après sauvegarde de la 1.9.0, préférences et exclusions conservées. Aucune publication |
-| UT-16 | CodexUT | Publication de la 2.0.0 à la demande du mainteneur | Sources, guide et tests uniquement. Aucune donnée locale ni modification des dons |
+| UT-16 | CodexUT | Publication de la 2.0.0 à la demande du mainteneur | Publication vérifiée sur main, commit 0ac1f1e |
+| UT-17 | CodexUT | 2.1.0, recherche, dates, export des diagnostics, tests et guide | Tests réussis, aperçu et fichier identiques. Installation locale après sauvegarde de la 2.0.0, réglages et sélection conservés. Aucune publication |
+| UT-18 | CodexUT | Proposition de feuille de route 2.2 à 3.0, README et passation | Neuf jalons et liens vérifiés. GitHub Actions différé, VM locale conditionnelle. |
+| UT-19 | CodexUT | Publication de la 2.1.0 sur main à la demande du mainteneur, depuis 0ac1f1e | Compilation et tests Windows réussis sur une copie propre des sources. Guide, contexte et feuille de route inclus, 22 liens locaux et 9 jalons vérifiés. Aucun binaire ni donnée privée. |
 
 Avant de réserver un nouveau périmètre, vérifier les travaux locaux et préciser le mandat, les fichiers, le responsable unique en écriture, les exclusions et les critères de validation.

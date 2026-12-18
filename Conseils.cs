@@ -10,6 +10,16 @@ sealed class Advice {
     internal GameEvent Incident;
     internal bool Settings;
     public override string ToString(){return Title;}
+    internal bool Matches(string query,DateTime? from,DateTime? to){
+        var e=Incident;
+        if(e==null)return query.Length==0&&!from.HasValue&&!to.HasValue;
+        DateTime day=e.At.ToLocalTime().Date;
+        if((from.HasValue&&day<from.Value)||(to.HasValue&&day>to.Value))return false;
+        if(query.Length==0)return true;
+        string fields=String.Join(" ",Title,e.App,e.Module,e.Code,e.Source,e.NearbyOverlay,DiagnosticExport.Category(e));
+        return System.Globalization.CultureInfo.CurrentCulture.CompareInfo.IndexOf(fields,query,
+            System.Globalization.CompareOptions.IgnoreCase|System.Globalization.CompareOptions.IgnoreNonSpace)>=0;
+    }
 }
 
 partial class Games {
@@ -83,16 +93,50 @@ sealed class AdviceView : UserControl {
     readonly ComboBox select=new ComboBox{Dock=DockStyle.Fill,DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName="Observation à examiner"};
     readonly Label[] values=new Label[4];
     readonly Button settings=new Button{Text="Paramètres du logiciel",Size=new Size(194,36)};
+    readonly TextBox search=new TextBox{Name="Recherche",AccessibleName="Rechercher un incident",Dock=DockStyle.Fill};
+    readonly CheckBox useStart=DateSwitch("Du"),useEnd=DateSwitch("Au");
+    readonly DateTimePicker start=DateFilter("Du"),end=DateFilter("Au");
+    readonly Label count=new Label{Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,ForeColor=Color.FromArgb(0,98,107)};
+    readonly Button preview=new Button{Name="Exporter",Text="Aperçu anonymisé…",Enabled=false,Size=new Size(176,36)};
+    List<Advice> entries=new List<Advice>();
+    bool resetting;
     int revision=-1,shellRevision=-1,flags=-1;
+    static DateTimePicker DateFilter(string name){
+        return new DateTimePicker{Name=name,AccessibleName=name,Enabled=false,Format=DateTimePickerFormat.Custom,
+            CustomFormat="dd/MM/yyyy",Dock=DockStyle.Fill};
+    }
+    static CheckBox DateSwitch(string name){
+        return new CheckBox{Name="Activer"+name,Text=name,AutoSize=true,Anchor=AnchorStyles.Left};
+    }
+    static Label Caption(string text){
+        return new Label{Text=text,AutoSize=true,Anchor=AnchorStyles.Left};
+    }
+    TableLayoutPanel Filters(){
+        var filters=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=7,RowCount=1,Margin=Padding.Empty};
+        foreach(int width in new[]{-1,0,-1,133,-1,133,124})
+            filters.ColumnStyles.Add(new ColumnStyle(width<0?SizeType.AutoSize:width==0?SizeType.Percent:SizeType.Absolute,width==0?100:Math.Max(width,0)));
+        var reset=new Button{Name="Reinitialiser",Text="Réinitialiser",Dock=DockStyle.Fill};
+        filters.Controls.Add(Caption("Recherche"),0,0);filters.Controls.Add(search,1,0);
+        filters.Controls.Add(useStart,2,0);filters.Controls.Add(start,3,0);
+        filters.Controls.Add(useEnd,4,0);filters.Controls.Add(end,5,0);
+        filters.Controls.Add(reset,6,0);
+        reset.Click+=delegate{ClearFilters();search.Focus();};
+        search.TextChanged+=delegate{ApplyFilters();};
+        useStart.CheckedChanged+=delegate{start.Enabled=useStart.Checked;ApplyFilters();};
+        useEnd.CheckedChanged+=delegate{end.Enabled=useEnd.Checked;ApplyFilters();};
+        start.ValueChanged+=delegate{ApplyFilters();};end.ValueChanged+=delegate{ApplyFilters();};
+        return filters;
+    }
     internal AdviceView(Games data,Action openSettings){
-        games=data;Dock=DockStyle.Fill;AutoScroll=true;AutoScrollMinSize=new Size(650,560);
-        var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=8,Padding=new Padding(24,16,24,12)};
+        games=data;Dock=DockStyle.Fill;AutoScroll=true;AutoScrollMinSize=new Size(780,600);
+        var layout=new TableLayoutPanel{Dock=DockStyle.Fill,MinimumSize=new Size(780,600),ColumnCount=1,RowCount=10,Padding=new Padding(24,12,24,8)};
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        foreach(int px in new[]{46,38,44,32,22,25,21,52})layout.RowStyles.Add(new RowStyle(px>=38?SizeType.Absolute:SizeType.Percent,px));
+        foreach(int px in new[]{42,34,38,32,38,-32,-22,-25,-21,52})layout.RowStyles.Add(new RowStyle(px>0?SizeType.Absolute:SizeType.Percent,Math.Abs(px)));
         Controls.Add(layout);
         layout.Controls.Add(new Label{Text="Conseils et diagnostics",Dock=DockStyle.Fill,Font=new Font("Segoe UI",17,FontStyle.Bold)},0,0);
-        layout.Controls.Add(new Label{Text="Historique des jeux et logiciels, incidents de la session pour les navigateurs et l’Explorateur. Aucun changement automatique.",Dock=DockStyle.Fill},0,1);
-        layout.Controls.Add(select,0,2);
+        layout.Controls.Add(new Label{Text="Recherche par application, incident, source ou module. Coche une date pour limiter la période.",Dock=DockStyle.Fill},0,1);
+        layout.Controls.Add(Filters(),0,2);layout.Controls.Add(count,0,3);
+        layout.Controls.Add(select,0,4);
         var headers=new[]{"Indices disponibles","Niveau de confiance","Essai proposé","Retour en arrière"};
         for(int i=0;i<4;i++){
             var row=new TableLayoutPanel{BackColor=Color.White,Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Padding=new Padding(12,5,12,5)};
@@ -100,15 +144,26 @@ sealed class AdviceView : UserControl {
             row.Controls.Add(new Label{Dock=DockStyle.Fill,Text=headers[i],TextAlign=ContentAlignment.MiddleLeft,
                 ForeColor=Color.FromArgb(0,98,107),Font=new Font("Segoe UI",10,FontStyle.Bold)},0,0);
             values[i]=new Label{Dock=DockStyle.Fill,UseMnemonic=false,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft};
-            row.Controls.Add(values[i],1,0);layout.Controls.Add(row,0,i+3);
+            row.Controls.Add(values[i],1,0);layout.Controls.Add(row,0,i+5);
         }
         var buttons=new FlowLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(0,5,0,0)};
         var reports=new Button{Text="Voir les rapports",Size=new Size(158,36)};
         var reliability=new Button{Text="Fiabilité Windows",Size=new Size(161,36)};
         reports.Click+=delegate{games.OpenReports();};reliability.Click+=delegate{GameView.Reliability();};
         settings.Click+=delegate{openSettings();};
-        buttons.Controls.AddRange(new Control[]{settings,reports,reliability});layout.Controls.Add(buttons,0,7);
+        preview.Click+=delegate{
+            using(var dialog=new ExportPreview(DisplayedIncidents()))dialog.ShowDialog(this);
+        };
+        buttons.Controls.AddRange(new Control[]{preview,reports,reliability,settings});layout.Controls.Add(buttons,0,9);
         select.SelectedIndexChanged+=delegate{Describe();};
+    }
+    IEnumerable<GameEvent> DisplayedIncidents(){
+        return select.Items.Cast<Advice>().Where(a=>a.Incident!=null).Select(a=>a.Incident);
+    }
+    void ClearFilters(){
+        resetting=true;
+        try{search.Clear();useStart.Checked=false;useEnd.Checked=false;}finally{resetting=false;}
+        ApplyFilters();
     }
     void Describe(){
         var a=select.SelectedItem as Advice;
@@ -118,6 +173,7 @@ sealed class AdviceView : UserControl {
     }
     internal void SelectIncident(GameEvent incident){
         UpdateList();
+        if(!DisplayedIncidents().Contains(incident))ClearFilters();
         var item=select.Items.Cast<Advice>().FirstOrDefault(a=>a.Incident==incident);
         if(item!=null)select.SelectedItem=item;
     }
@@ -126,13 +182,36 @@ sealed class AdviceView : UserControl {
             (games.SoftwareReadError?16:0)|(games.SoftwareWriteError?32:0);
         if(select.DroppedDown||(revision==games.Revision&&shellRevision==games.AdviceRevision&&flags==state))return;
         revision=games.Revision;shellRevision=games.AdviceRevision;flags=state;
-        var entries=games.Suggestions().ToList();
-        if(entries.Count==0)entries.Add(new Advice{Title="Aucun incident à examiner",Evidence="Aucune anomalie exploitable dans les données locales.",
-            Confidence="Données insuffisantes pour une hypothèse.",Try="En cas de ralentissement en jeu, utilise « Signaler des saccades » dans le menu du dossier jaune.",Undo="Aucun réglage à rétablir."});
+        entries=games.Suggestions().ToList();
+        ApplyFilters();
+    }
+    void ApplyFilters(){
+        if(resetting)return;
+        DateTime? from=useStart.Checked?start.Value.Date:(DateTime?)null;
+        DateTime? to=useEnd.Checked?end.Value.Date:(DateTime?)null;
+        string query=search.Text.Trim();
+        var matches=entries.Where(a=>a.Matches(query,from,to)).ToList();
+        int n=matches.Count(a=>a.Incident!=null),total=entries.Count(a=>a.Incident!=null);
+        bool invalid=from>to;
+        count.Text=invalid?"La date de début est postérieure à la date de fin.":
+            total==0?"Aucun incident à exporter":
+            n+" sur "+total+(total>1?" incidents":" incident")+"   ·   "+(n==0?"Aucun incident à exporter":"L’aperçu inclut tous les incidents affichés");
+        count.ForeColor=invalid?Color.Firebrick:Color.FromArgb(0,98,107);
+        preview.Enabled=n>0;
+        if(matches.Count==0){
+            bool filtered=query.Length>0||from.HasValue||to.HasValue;
+            matches.Add(new Advice{Title=invalid?"Période incorrecte":filtered?"Aucun incident correspondant":"Aucun incident à examiner",
+                Evidence=filtered?"Aucun incident ne correspond à ces filtres.":"Aucune anomalie exploitable dans les données locales.",
+                Confidence="Données insuffisantes pour une hypothèse.",
+                Try=filtered?"Modifie la période ou la recherche, ou clique sur Réinitialiser.":"En cas de ralentissement en jeu, utilise « Signaler des saccades » dans le menu du dossier jaune.",
+                Undo="Aucun réglage à rétablir."});
+        }
         select.DropDownWidth=Math.Max(select.Width,750);
         var old=select.SelectedItem as Advice;
-        int index=old==null?-1:entries.FindIndex(a=>a.Incident==old.Incident&&a.Title==old.Title);
-        select.BeginUpdate();select.Items.Clear();select.Items.AddRange(entries.ToArray());select.SelectedIndex=Math.Max(0,index);select.EndUpdate();
+        int index=old==null?-1:matches.FindIndex(a=>a.Incident==old.Incident&&a.Title==old.Title);
+        select.BeginUpdate();
+        try{select.Items.Clear();select.Items.AddRange(matches.ToArray());select.SelectedIndex=Math.Max(0,index);}
+        finally{select.EndUpdate();}
     }
 }
 }

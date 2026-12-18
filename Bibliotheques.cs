@@ -298,7 +298,7 @@ partial class Games {
                 md.Add("Identification par le nom de l’exécutable signalé par Windows. Aucune fenêtre attribuée.");
             md.Add(e.Kind==GameEvent.Stutter?"L’heure indiquée correspond au signalement ou à la détection. Les saccades sont comptées séparément des plantages et des gels.":
                 e.Kind==GameEvent.Slow?"Windows a signalé une fenêtre sans réponse pendant au moins "+(IsShell(e.App)?"20":"30")+" secondes. Un chargement peut suffire.":"Le module signalé désigne le contexte de l’erreur. Il ne prouve pas sa cause.");
-            md.Add("");md.Add("Rapport local de Vigie pour Windows 2.0.0. Vérifier les informations avant partage.");
+            md.Add("");md.Add("Rapport local de Vigie pour Windows 2.1.0. Vérifier les informations avant partage.");
             Directory.CreateDirectory(ReportDir);
             string file=existing??Path.Combine(ReportDir,e.At.ToString("yyyyMMdd-HHmmss-fff")+"-"+e.Record+"-"+Guid.NewGuid().ToString("N").Substring(0,8)+".md");
             Save(file,md);e.ReportPath=file;

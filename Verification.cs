@@ -526,6 +526,11 @@ class Verification {
                 f.OpenPage(MainView.Page.Advice);
                 Check(tabs.SelectedTab.Controls[0] is AdviceView,"Accès aux conseils");
                 capture("Conseils");
+                var tips=(AdviceView)tabs.SelectedTab.Controls[0];
+                var search=(TextBox)tips.Controls.Find("Recherche",true).Single();
+                var export=(Button)tips.Controls.Find("Exporter",true).Single();
+                Check(!export.Enabled,"Un avertissement de configuration ne doit pas être exporté");
+                search.Text="introuvable";
                 f.OpenPage(MainView.Page.Software);
                 var apps=tabs.SelectedTab.Controls.OfType<SoftwareView>().Single();
                 var enable=(CheckBox)apps.Controls.Find("SuiviLogiciels",true).Single();
@@ -544,6 +549,68 @@ class Verification {
                 buttons.Single(b=>b.Text=="Conseils et diagnostics").PerformClick();
                 var currentTip=tabs.SelectedTab.Controls[0].Controls[0].Controls.OfType<ComboBox>().Single();
                 Check(((Advice)currentTip.SelectedItem).Incident==g.SoftwareRows[0],"Conseil de l’incident sélectionné");
+                Check(search.Text==""&&export.Enabled,"Ouverture directe malgré une recherche incompatible");
+                var start=(DateTimePicker)tips.Controls.Find("Du",true).Single();
+                var end=(DateTimePicker)tips.Controls.Find("Au",true).Single();
+                var reset=(Button)tips.Controls.Find("Reinitialiser",true).Single();
+                var day=DateTime.Today.AddDays(-3);
+                g.Rows.Add(new GameEvent{App="Démo.exe",At=day.ToUniversalTime(),Kind=GameEvent.Crash,Source="Windows 1000"});
+                g.Rows.Add(new GameEvent{App="Démo.exe",At=day.AddDays(1).AddSeconds(-1).ToUniversalTime(),Kind=GameEvent.Crash,Source="Windows 1000"});
+                g.Rows.Add(new GameEvent{App="Démo.exe",At=day.AddDays(1).ToUniversalTime(),Kind=GameEvent.Slow,Source="Fenêtre"});
+                g.AdviceRevision++;tips.UpdateList();
+                Check(((Advice)currentTip.SelectedItem).Incident==g.SoftwareRows[0],"Sélection conservée après mise à jour");
+                search.Text="EXEMPLE.DLL";
+                Check(currentTip.Items.Count==1&&((Advice)currentTip.SelectedItem).Incident.Software,"Recherche par module");
+                search.Text="demo";
+                Check(currentTip.Items.Count==3,"Accents et casse");
+                var useStart=(CheckBox)tips.Controls.Find("ActiverDu",true).Single();
+                var useEnd=(CheckBox)tips.Controls.Find("ActiverAu",true).Single();
+                useStart.Checked=true;start.Value=day;useEnd.Checked=true;end.Value=day;
+                Check(currentTip.Items.Count==2&&export.Enabled,"Dates locales inclusives");
+                capture("Recherche");
+                var filtered=currentTip.Items.Cast<Advice>().Select(a=>a.Incident);
+                using(var popup=new ExportPreview(filtered)){
+                    Open(popup);
+                    var text=(TextBox)popup.Controls.Find("TexteExport",true).Single();
+                    Check(text.ReadOnly&&text.Text.Contains("Jeu · Plantage · Windows 1000 — 2")&&!text.Text.Contains("Logiciel"),"Aperçu filtré");
+                    using(var bmp=new Bitmap(popup.Width,popup.Height)){
+                        popup.DrawToBitmap(bmp,new Rectangle(Point.Empty,bmp.Size));
+                        bmp.Save(Path.Combine(dir,"Export.png"),System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                    var output=Path.Combine(dir,"Export.md");
+                    Check(!File.Exists(output),"Aucun fichier avant confirmation");
+                    start.Value=day.AddDays(1);
+                    Check(!export.Enabled&&currentTip.Text.Contains("incorrecte"),"Période inversée");
+                    popup.SaveNew(output);
+                    Check(File.ReadAllText(output)==text.Text,"Aperçu figé identique au fichier");
+                    bool refused=false;
+                    try{popup.SaveNew(output);}catch(IOException){refused=true;}
+                    Check(refused,"Pas de remplacement de fichier");
+                    popup.Close();
+                }
+                useStart.Checked=false;
+                Check(currentTip.Items.Count==2&&export.Enabled,"Date de fin seule");
+                useEnd.Checked=false;
+                Check(currentTip.Items.Count==3,"Désactivation des dates");
+                useStart.Checked=true;
+                Check(currentTip.Items.Count==1&&((Advice)currentTip.SelectedItem).Incident.Kind==GameEvent.Slow,"Date de début seule");
+                reset.PerformClick();
+                Check(!start.Enabled&&!end.Enabled&&search.Text==""&&currentTip.Items.Cast<Advice>().Count(a=>a.Incident!=null)==4,"Réinitialisation");
+                search.Text="Aucun résultat";
+                Check(!export.Enabled&&((Advice)currentTip.SelectedItem).Incident==null,"Aucun résultat, aucune donnée périmée");
+                var secret=new GameEvent{App="Privé.exe",Software=true,At=day,Kind=GameEvent.Hang,Source="Privé",Module="Privé.dll",
+                    ReportPath=@"C:\Privé",Note="Privé",Code="0xBAADF00D",BrowserName="Privé",NearbyOverlay="Privé",Record=456789};
+                var summary=DiagnosticExport.Summary(new[]{secret});
+                Check(summary.Contains("Logiciel · Blocage")&&!new[]{"Privé","BAADF00D","456789",day.Year.ToString()}.Any(summary.Contains),
+                    "Aucune donnée libre ni date dans l’export");
+                secret.Kind="Privé";
+                Check(DiagnosticExport.Summary(new[]{secret})=="","Type inconnu refusé");
+                Check(DiagnosticExport.Category(new GameEvent{App="msedge.exe"})=="Navigateur"&&
+                    DiagnosticExport.Category(new GameEvent{App="explorer.exe"})=="Explorateur","Catégories de session");
+                var normal=f.Size;f.Size=f.MinimumSize;Application.DoEvents();
+                Check(tips.HorizontalScroll.Visible&&tips.VerticalScroll.Visible,"Défilement des diagnostics sur petit écran");
+                f.Size=normal;Application.DoEvents();
+                Console.WriteLine("OK 2.1.0 - recherche, dates, export filtré, confidentialité et aperçu.");
                 f.OpenPage(MainView.Page.Software);
                 buttons.Single(b=>b.Text=="Retirer de la liste").PerformClick();
                 Check(!enable.Checked&&!g.SoftwareEnabled&&g.SoftwareNames.Count==0&&incidents.Items.Count==1,"Retrait sans effacer l’historique");
@@ -693,7 +760,7 @@ class Verification {
         var dir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Test-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var known=Process.GetCurrentProcess().ProcessName+".exe";
-        CheckView(Path.Combine(dir,"V200"));
+        CheckView(Path.Combine(dir,"V210"));
         CheckSoftware(Path.Combine(dir,"Logiciels"),known);
         CheckAdvice(Path.Combine(dir,"Conseils"));
         CheckBrowsers(Path.Combine(dir,"V170"));

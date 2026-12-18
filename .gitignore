@@ -2,6 +2,7 @@
 /*
 !/.gitignore
 !/README.md
+!/FEUILLE-DE-ROUTE.md
 !/SOUTENIR.md
 !/COPILOT_COLLABORATION.md
 !/PROJECT-CONTEXT/
@@ -17,6 +18,7 @@
 !/Navigateurs.cs
 !/Interface.cs
 !/Conseils.cs
+!/Export.cs
 !/Lecteurs.cs
 !/Logiciels.cs
 !/Jeux.cs

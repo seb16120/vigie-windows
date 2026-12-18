@@ -1,10 +1,22 @@
 # Point de reprise du 18 décembre 2026
 
+## Plan proposé pour les versions 2.2 à 3.0
+
+La [feuille de route](../FEUILLE-DE-ROUTE.md) décrit les critères de validation de chaque jalon. Seule la planification a été demandée. GitHub Actions attend le feu vert du mainteneur. N’envisager une VM locale que si un essai nécessaire reste impossible sur GitHub. Aucun incident réel à provoquer sur le poste de travail.
+
+## Diagnostics en 2.1.0
+
+La version de référence sur `main` est la 2.1.0. Elle se compile avec `./Construire.ps1 -Verification` dans une session graphique Windows. Le dépôt fournit les sources, les tests et le guide. Le choix du format de distribution reste ouvert.
+
+Les filtres de Conseils.cs s’appliquent aux diagnostics disponibles en mémoire sans modifier les historiques. Les dates locales sont inclusives. Les deux cases de date sont indépendantes pour actualiser immédiatement la sélection.
+
+Export.cs utilise seulement des catégories et types connus, une source normalisée et des compteurs. Le texte de l’aperçu est figé avant ouverture de la boîte de dialogue. Le fichier est créé exclusivement sous un nouveau nom. Garder les rapports détaillés séparés de l’export. Verification.cs contrôle les bornes, la sélection, la confidentialité et la correspondance avec le fichier sur données fictives. Les aperçus sont dans V210.
+
 ## Logiciels classiques en 2.0.0
 
 L’onglet Logiciels utilise la boucle de cinq secondes et le lecteur d’événements existants. La liste est vide et désactivée par défaut. Les incidents et les règles résident dans deux fichiers locaux distincts des jeux. Les règles des volumes, le silence en jeu et le mécanisme de récupération restent indépendants. Les noms identiques ne sont pas distingués. Le journal Application peut inclure des événements d’autres sessions.
 
-La vérification graphique produit un aperçu Logiciels.png dans le dossier V200 du test. Les essais utilisent des fenêtres fictives et le processus de vérification pour contrôler le suivi sans jeu actif. Aucun gel réel ni arrêt d’un logiciel tiers. La feuille de route publiée va jusqu’au suivi facultatif des logiciels. La prochaine fonctionnalité reste à définir avec le mainteneur.
+La vérification graphique produit un aperçu Logiciels.png. Les essais utilisent des fenêtres fictives et le processus de vérification pour contrôler le suivi sans jeu actif. Aucun gel réel ni arrêt d’un logiciel tiers.
 
 ## Conseils et lecteurs en 1.9.0
 
@@ -16,7 +28,7 @@ L’éditeur valide les volumes à l’ouverture puis avant écriture. Les exclu
 
 Le contexte de surveillance reste propriétaire de l’icône, du cycle de cinq secondes et des actions sensibles. La fenêtre affiche les compteurs uniquement dans Accueil et Navigateurs quand elle est visible et la surveillance active. Jeux et Paramètres sont créés au premier accès. Fermer la fenêtre libère les vues et leurs minuteries, puis le dossier jaune permet de la rouvrir. Une alerte conserve la priorité au double-clic.
 
-Les essais de Verification.cs utilisent des fenêtres fictives et produisent quatre aperçus locaux dans le dossier V180 du test. Vérifier la navigation, la pause, la disparition des données après échec de lecture et les accès directs. La prochaine étape prévue concerne les suggestions contextualisées en 1.9.
+Les essais de Verification.cs utilisent des fenêtres fictives pour vérifier la navigation, la pause, la disparition des données après échec de lecture et les accès directs. Les aperçus des onglets sont regroupés dans V210 pour la version 2.1.
 
 ## Versions précédentes
 

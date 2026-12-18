@@ -2,9 +2,15 @@
 
 Vigie détecte les blocages de l’Explorateur et des navigateurs, aide à rétablir le Bureau et consigne les incidents des jeux sélectionnés. Les rapports restent sur le PC.
 
-**Version 2.0.0 · Windows 11 x64**  ·  [Mode d’emploi](Guide.txt)  ·  [Soutenir Vigie](SOUTENIR.md)
+**Version 2.1.0 · Windows 11 x64**  ·  [Mode d’emploi](Guide.txt)  ·  [Feuille de route 2.2 à 3.0](FEUILLE-DE-ROUTE.md)  ·  [Soutenir Vigie](SOUTENIR.md)
 
 Le dossier jaune affiche **Vigie pour Windows**. L’exécutable conserve le nom `VeilleExplorateur.exe` pour les raccourcis existants. Un second lancement rouvre la fenêtre de l’instance active.
+
+## Nouveautés de la 2.1.0
+
+Dans **Conseils et diagnostics**, rechercher une application, un incident, une source, un module ou un code. Cocher **Du** ou **Au** pour limiter les résultats à partir d’une date ou jusqu’à celle-ci. Les bornes incluent toute la journée locale. **Réinitialiser** efface les filtres.
+
+**Aperçu anonymisé…** présente le nombre d’incidents filtrés par catégorie, type et source générique. **Enregistrer sous…** crée un nouveau fichier Markdown avec le contenu affiché. Les noms, chemins, dates et champs libres sont exclus. Vigie ne transmet rien. Les rapports détaillés existants restent privés et distincts de cet export.
 
 ## Nouveautés de la 2.0.0
 
@@ -38,12 +44,14 @@ Les nouveaux navigateurs sont uniquement observés. Les rapports de blocage pré
 
 ## Premier lancement
 
-1. Télécharger ou cloner les sources dans un dossier personnel accessible en écriture.
+Le ZIP du dépôt contient les sources à compiler. Une fois compilé, Vigie peut fonctionner sans installateur.
+
+1. Cloner le dépôt ou extraire le ZIP des sources dans un dossier personnel accessible en écriture.
 2. Ouvrir PowerShell dans ce dossier et lancer `./Construire.ps1`. Le script utilise le compilateur .NET Framework 4.x x64 de Windows et lance les tests internes.
 3. Exécuter `./build/VeilleExplorateur.exe`. Le dossier jaune apparaît dans la zone de notification, parfois sous le chevron près de l’horloge.
 4. Faire un clic droit sur l’icône pour accéder aux paramètres, au journal et à **Examiner un blocage**.
 
-L’exécutable autonome ne modifie pas le registre et n’installe pas de raccourci de démarrage. Il est possible de le copier avec `Guide.txt` dans un autre dossier avant le premier lancement.
+Pour une utilisation portable, copier `VeilleExplorateur.exe` et `Guide.txt` depuis `build` dans un dossier personnel dédié avant le premier lancement. Vigie y conserve ses réglages et ses historiques. Éviter de partager le dossier après utilisation.
 
 ## Utilisation
 
@@ -73,12 +81,15 @@ L’ajout automatique des titres et la création de rapports Markdown se règlen
 
 ## Feuille de route
 
+Consulter la [proposition pour les versions 2.2 à 3.0](FEUILLE-DE-ROUTE.md). Les priorités restent ajustables en fonction des essais.
+
 | Version | Objectif |
 | --- | --- |
 | 1.7.xx | Poursuivre les essais de dialogues sur les navigateurs et les configurations d’installation disponibles |
 | 1.8.0 | Fenêtre principale à quatre onglets et accès rapides depuis la zone de notification réalisés |
 | 1.9.0 | Conseils contextualisés et sélection des lecteurs réalisés |
 | 2.0.0 | Suivi facultatif des logiciels classiques, historique séparé et conseils par incident réalisés |
+| 2.1.0 | Recherche, filtres de dates et export anonymisé avec aperçu |
 
 La faible consommation et l’absence de collecte de mesures matérielles restent des objectifs communs.
 

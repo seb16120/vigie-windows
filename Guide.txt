@@ -1,4 +1,4 @@
-VIGIE POUR WINDOWS 2.0.0  |  Windows 11 • compte actuel
+VIGIE POUR WINDOWS 2.1.0  |  Windows 11 • compte actuel
 
 L’icône dans la zone de notification représente un dossier jaune avec un tracé bleu.
 Si elle est masquée, ouvre le chevron près de l’horloge.
@@ -32,6 +32,28 @@ Les compteurs de fenêtres sont actualisés sur les deux premiers onglets
 au rythme du suivi, environ toutes les cinq secondes. La pause efface ces
 compteurs de l’affichage. La croix ferme la fenêtre et laisse Vigie dans
 la zone de notification. Pour l’arrêter, choisis « Quitter pour cette session ».
+
+RECHERCHER ET EXPORTER DES INCIDENTS
+
+Dans « Conseils et diagnostics », saisis un nom, un type d’incident,
+une source, un module ou un code. La recherche ignore les accents et
+les majuscules. Coche « Du », « Au » ou les deux pour limiter la période.
+Les journées entières sont incluses selon l’heure locale du PC.
+« Réinitialiser » retire tous les filtres. Un accès depuis « Logiciels »
+les retire aussi si l’incident sélectionné était masqué.
+
+Le compteur concerne les incidents ayant un diagnostic. Les avertissements
+de configuration restent visibles sans filtre et ne sont jamais exportés.
+Les reprises et les fins après blocage restent dans les historiques.
+Les filtres ne changent ni la surveillance ni le calcul des répétitions.
+
+« Aperçu anonymisé… » regroupe tous les résultats par catégorie, type
+d’incident et source générique. Il omet les noms, chemins, dates, modules,
+codes, notes et critères de recherche. Le contenu reste figé tant que
+l’aperçu est ouvert. « Enregistrer sous… » crée un nouveau fichier .md.
+Choisis un nom libre et un dossier local. « Annuler » ne crée rien.
+Vigie ne transmet rien. Les rapports détaillés accessibles avec
+« Voir les rapports » peuvent contenir des informations privées.
 
 LOGICIELS CLASSIQUES
 
