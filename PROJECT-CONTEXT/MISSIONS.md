@@ -14,7 +14,8 @@
 | UT-11 | CodexUT | Publication de la 1.6.7 sur la branche principale à la demande du mainteneur | Sources, tests et documentation publique. Guide Copilot conservé. Données locales exclues |
 | UT-12 | CodexUT | 1.8.0, fenêtre à onglets, menu, jeux, préférences, compilation, tests et guide | Installée localement après sauvegarde de la 1.7.0. Tests WinForms des accès directs, de la pause, des compteurs et de la fermeture réussis. Préférences conservées. Aucune publication |
 | UT-13 | CodexUT | 1.9.0, conseils locaux, sélection des lecteurs, nom affiché, réouverture, interface, tests et guide | Installée après sauvegarde. Tests réussis, règles et préférences conservées, réouverture vérifiée avec une seule instance. Aucune publication |
-
 | UT-14 | CodexUT | Publication de la 1.9.0 et préparation de la page de soutien à la demande du mainteneur | Sources, guide et tests. Paiements inactifs en attente du choix du bénéficiaire et du lien officiel |
+| UT-15 | CodexUT | 2.0.0, suivi facultatif des logiciels classiques, interface, rapports, diagnostics, compilation, tests et guide | Tests réussis, suivi désactivé par défaut. Installée en local après sauvegarde de la 1.9.0, préférences et exclusions conservées. Aucune publication |
+| UT-16 | CodexUT | Publication de la 2.0.0 à la demande du mainteneur | Sources, guide et tests uniquement. Aucune donnée locale ni modification des dons |
 
 Avant de réserver un nouveau périmètre, vérifier les travaux locaux et préciser le mandat, les fichiers, le responsable unique en écriture, les exclusions et les critères de validation.

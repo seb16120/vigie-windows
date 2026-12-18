@@ -2,9 +2,17 @@
 
 Vigie détecte les blocages de l’Explorateur et des navigateurs, aide à rétablir le Bureau et consigne les incidents des jeux sélectionnés. Les rapports restent sur le PC.
 
-**Version 1.9.0 · Windows 11 x64**  ·  [Mode d’emploi](Guide.txt)  ·  [Soutenir Vigie](SOUTENIR.md)
+**Version 2.0.0 · Windows 11 x64**  ·  [Mode d’emploi](Guide.txt)  ·  [Soutenir Vigie](SOUTENIR.md)
 
 Le dossier jaune affiche **Vigie pour Windows**. L’exécutable conserve le nom `VeilleExplorateur.exe` pour les raccourcis existants. Un second lancement rouvre la fenêtre de l’instance active.
+
+## Nouveautés de la 2.0.0
+
+L’onglet **Logiciels** permet de surveiller des programmes classiques. Le suivi est désactivé par défaut. Sélectionner un logiciel ouvert ou saisir son nom d’exécutable, cliquer sur **Ajouter** puis cocher **Activer le suivi des logiciels sélectionnés**.
+
+Vigie relève les fenêtres sans réponse pendant au moins 30 secondes, les reprises et les plantages signalés par Windows. Sélectionner un incident puis **Conseils et diagnostics** pour examiner les indices et les essais proposés. L’historique local des logiciels reste séparé des jeux et conserve au plus 500 entrées.
+
+La détection repose sur le nom du fichier, sans distinguer deux installations homonymes. Le [guide](Guide.txt) précise les exclusions et les limites d’attribution. Aucun programme suivi dans cet onglet n’est fermé par Vigie.
 
 ## Nouveautés de la 1.9.0
 
@@ -70,7 +78,7 @@ L’ajout automatique des titres et la création de rapports Markdown se règlen
 | 1.7.xx | Poursuivre les essais de dialogues sur les navigateurs et les configurations d’installation disponibles |
 | 1.8.0 | Fenêtre principale à quatre onglets et accès rapides depuis la zone de notification réalisés |
 | 1.9.0 | Conseils contextualisés et sélection des lecteurs réalisés |
-| 2.xx | Suivi facultatif des logiciels classiques au-delà des jeux, de l’Explorateur et des navigateurs |
+| 2.0.0 | Suivi facultatif des logiciels classiques, historique séparé et conseils par incident réalisés |
 
 La faible consommation et l’absence de collecte de mesures matérielles restent des objectifs communs.
 

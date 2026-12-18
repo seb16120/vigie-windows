@@ -14,10 +14,10 @@ using System.Xml.Linq;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Reflection;
-[assembly:AssemblyVersion("1.9.0.0")]
-[assembly:AssemblyFileVersion("1.9.0.0")]
+[assembly:AssemblyVersion("2.0.0.0")]
+[assembly:AssemblyFileVersion("2.0.0.0")]
 [assembly:AssemblyProduct("Vigie pour Windows")]
-[assembly:AssemblyTitle("Vigie pour Windows 1.9.0")]
+[assembly:AssemblyTitle("Vigie pour Windows 2.0.0")]
 
 namespace VeilleExplorateur {
 static class ProcessNames {
@@ -46,6 +46,7 @@ class GameEvent {
     internal const string Stutter="Saccades";
     internal LeagueFrames.Drop Drop;
     internal string NearbyOverlay;
+    internal bool Software;
     internal string ReportPath,Note,BrowserName;
     internal DateTime At;
     internal string App,Kind,Source,Module="",Code="";
@@ -189,6 +190,7 @@ partial class Games : IDisposable {
             if(r.Mute??Silent)quiet.Add(name);
         }
         tracked=active;muted=quiet;
+        ResolveSoftware();
     }
     internal int Revision;
     volatile EventLogWatcher watcher;
@@ -228,6 +230,7 @@ partial class Games : IDisposable {
                 }
             }
         }catch(Exception ex){DiskError=true;log("Lecture jeux impossible : "+ex.GetType().Name);}
+        LoadSoftware();
         Resolve();
     }
     static void Save(string path,IEnumerable<string> lines){
@@ -252,7 +255,9 @@ partial class Games : IDisposable {
             if(a.EventException!=null||rec==null){ReaderError=true;return;}
             try{
                 var e=GameEvent.Parse(rec.Id,rec.ProviderName,rec.ToXml(),rec.TimeCreated??DateTime.Now,rec.RecordId??0);
-                if(e!=null&&(Tracks(e.App)||IsShell(e.App))&&sender==watcher&&inbox.Count<256)inbox.Enqueue(e);
+                if(e==null||inbox.Count>=256)return;
+                e.Software=activeSoftware.Contains(e.App);
+                if((e.Software||Tracks(e.App)||IsShell(e.App))&&sender==watcher)inbox.Enqueue(e);
             }catch(Exception){ReaderError=true;}
         }
     }
@@ -273,6 +278,7 @@ partial class Games : IDisposable {
     }
     internal void Reset(){
         ClearPerformance();
+        ResetSoftware();
         CloseReader();Live.Clear();GameEvent ignored;while(inbox.TryDequeue(out ignored)){}
         ReaderError=false;retry=0;ScanError=false;SuppressNotifications=false;
     }
@@ -280,6 +286,7 @@ partial class Games : IDisposable {
     static bool IsShell(string app){return CI.Equals(app,"explorer.exe")||Browser.NameFor(app)!=null;}
     readonly List<GameEvent> shellEvents=new List<GameEvent>();
     internal bool Add(GameEvent e){
+        if(e.Software){AddSoftware(e);return false;}
         if(IsShell(e.App)){
             var old=shellEvents.FirstOrDefault(x=>x.Same(e));
             if(old!=null&&(old.Source==e.Source||e.Source=="Windows 1001"))return false;
@@ -298,9 +305,11 @@ partial class Games : IDisposable {
         return true;
     }
     internal void Poll(long now){
-        if(tracked.Count>0||Reports)Subscribe(now);
+        bool software=activeSoftware.Count>0;
+        if(tracked.Count>0||Reports||software)Subscribe(now);
+        else if(watcher!=null)CloseReader();
         bool changed=false;GameEvent e;
-        if(tracked.Count==0&&muted.Count==0){
+        if(tracked.Count==0&&muted.Count==0&&!software){
             while(inbox.TryDequeue(out e))Add(e);
             return;
         }
@@ -311,14 +320,19 @@ partial class Games : IDisposable {
             foreach(var pair in snapshot)if(Tracks(pair.Value))present[pair.Key]=pair.Value;
             var hung=new HashSet<int>();
             var visible=new HashSet<int>();
-            if(present.Count>0&&!Win.EnumWindows(delegate(IntPtr h,IntPtr unused){
+            var applications=software?snapshot.Where(p=>activeSoftware.Contains(p.Value)).ToDictionary(p=>p.Key,p=>p.Value):null;
+            var windows=software?new Dictionary<IntPtr,SoftwareWindow>():null;
+            if((present.Count>0||(software&&applications.Count>0))&&!Win.EnumWindows(delegate(IntPtr h,IntPtr unused){
                 int id=Win.Owner(h);
                 if(!Win.IsWindowVisible(h))return true;
-                if(present.ContainsKey(id)&&Win.IsHungAppWindow(h))hung.Add(id);
+                if(software&&applications.ContainsKey(id)){
+                    windows[h]=new SoftwareWindow(id,Win.IsHungAppWindow(h));
+                }else if(present.ContainsKey(id)&&Win.IsHungAppWindow(h))hung.Add(id);
                 string exe;
-                if(Reports&&snapshot.TryGetValue(id,out exe)&&OverlayHistory.Known(exe)&&OverlayHistory.Visible(h))visible.Add(id);
+                if(present.Count>0&&Reports&&snapshot.TryGetValue(id,out exe)&&OverlayHistory.Known(exe)&&OverlayHistory.Visible(h))visible.Add(id);
                 return true;
             },IntPtr.Zero))throw new InvalidOperationException();
+            if(software)ObserveSoftware(now,applications,windows);
             changed|=ObservePlay(DateTime.UtcNow,present,snapshot,visible);
             foreach(var pair in present)if(!Live.ContainsKey(pair.Key)||!CI.Equals(Live[pair.Key].Name,pair.Value))
                 Live[pair.Key]=new GameState{Name=pair.Value};
@@ -331,10 +345,11 @@ partial class Games : IDisposable {
             ScanError=false;
         }catch(Exception ex){
             if(!ScanError)log("Détection jeux limitée : "+ex.GetType().Name);
-            ScanError=true;Live.Clear();SuppressNotifications=false;
+            ScanError=true;Live.Clear();ResetSoftware();SuppressNotifications=false;
         }
         while(inbox.TryDequeue(out e))changed|=Add(e);
         if(changed)SaveHistory();
+        if(softwareDirty)SaveSoftwareHistory();
     }
     void SaveHistory(){
         try{Save(history,Rows.Select(x=>x.Pack()));DiskError=false;}
@@ -410,7 +425,7 @@ class GameView : Form {
     }
     internal GameView(Games games,Action settingsChanged,Func<bool> off,Action preferences=null,Action home=null){
         g=games;refresh=settingsChanged;paused=off;
-        Text="Vigie pour Windows 1.9.0  •  Jeux";StartPosition=FormStartPosition.CenterScreen;
+        Text="Vigie pour Windows 2.0.0  •  Jeux";StartPosition=FormStartPosition.CenterScreen;
         AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
         Font=new Font("Segoe UI",10);ClientSize=new Size(1020,550);MinimumSize=new Size(932,470);
         BackColor=Color.FromArgb(244,247,251);ForeColor=Color.FromArgb(22,42,66);

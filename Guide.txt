@@ -1,4 +1,4 @@
-VIGIE POUR WINDOWS 1.9.0  |  Windows 11 • compte actuel
+VIGIE POUR WINDOWS 2.0.0  |  Windows 11 • compte actuel
 
 L’icône dans la zone de notification représente un dossier jaune avec un tracé bleu.
 Si elle est masquée, ouvre le chevron près de l’horloge.
@@ -25,11 +25,49 @@ FENÊTRE PRINCIPALE
   Les données de l’Explorateur, des navigateurs, des FPS et des superpositions
   ne sont disponibles dans cet onglet que pendant la session de Vigie.
   Les rapports Markdown déjà créés restent consultables après redémarrage.
+• Logiciels suit à ta demande des programmes classiques dans une liste
+  et un historique distincts des jeux.
 
 Les compteurs de fenêtres sont actualisés sur les deux premiers onglets
 au rythme du suivi, environ toutes les cinq secondes. La pause efface ces
 compteurs de l’affichage. La croix ferme la fenêtre et laisse Vigie dans
 la zone de notification. Pour l’arrêter, choisis « Quitter pour cette session ».
+
+LOGICIELS CLASSIQUES
+
+1. Ouvre « Logiciels » dans Vigie ou depuis le menu du dossier jaune.
+2. Ouvre la liste pour choisir un logiciel avec une fenêtre visible ou
+   saisis son nom d’exécutable, par exemple notepad.exe, sans chemin.
+   Clique sur « Ajouter ». Tu peux sélectionner plusieurs programmes.
+3. Coche « Activer le suivi des logiciels sélectionnés ». Cette case
+   est décochée par défaut. Quand elle est cochée, les ajouts suivants
+   sont suivis dès le prochain contrôle.
+4. Clique sur un nom pour filtrer les incidents ou sur « Tout l’historique ».
+   Sélectionne un plantage ou un blocage puis « Conseils et diagnostics »
+   pour retrouver la fiche correspondante.
+5. Décoche la case pour interrompre ce suivi en conservant la liste.
+   « Retirer de la liste » conserve les incidents passés. La pause générale
+   suspend aussi ce suivi. La liste déroulante ne s’actualise pas en pause.
+
+Le nom du fichier identifie un logiciel. Deux programmes homonymes peuvent
+donc être confondus. L’Explorateur, les navigateurs reconnus, les composants
+de superposition connus et les jeux du catalogue ont déjà leur propre suivi.
+Si un logiciel rejoint le catalogue des jeux, celui-ci prend la priorité.
+Le suivi d’un logiciel ne déclenche ni le mode silencieux ni le report des
+recherches de jeux. Il ne ferme aucune application.
+
+Vigie vérifie les fenêtres visibles de la session toutes les cinq secondes.
+Après 30 secondes sans réponse, une observation apparaît, puis une reprise si
+la même fenêtre répond à nouveau, ou une fin si son processus disparaît.
+La disparition de la seule fenêtre ne prouve pas une reprise. Un chargement
+peut suffire à déclencher une alerte. Les événements 1000, 1001 et 1002 du
+journal Application de Windows complètent ces observations. Leur attribution
+repose sur le nom de l’exécutable et peut inclure une autre session Windows.
+
+Logiciels.txt contient la sélection et son activation. Incidents-logiciels.tsv
+conserve les 500 dernières entrées. Les rapports Markdown dépendent de la case
+« Rapports locaux et analyse des superpositions en jeu » des paramètres.
+Les logiciels ne reçoivent aucune mesure de cadence. Garde ces fichiers privés.
 
 ARRÊTER LA GAME BAR
 

@@ -7,7 +7,8 @@ using System.Windows.Forms;
 namespace VeilleExplorateur {
 // La fenêtre présente la surveillance du Guard. Elle ne pilote pas son cycle de vie.
 sealed class MainView : Form {
-    internal enum Page { Home, Browsers, Games, Settings, Advice }
+    internal enum Page { Home, Browsers, Games, Settings, Advice, Software }
+    SoftwareView software;
     AdviceView advice;
     static readonly Color Ink=Color.FromArgb(22,42,66),Teal=Color.FromArgb(0,98,107),Paper=Color.FromArgb(244,247,251);
     readonly TabControl tabs=new TabControl{Dock=DockStyle.Fill,Padding=new Point(20,9),AccessibleName="Sections de Vigie"};
@@ -62,7 +63,7 @@ sealed class MainView : Form {
         StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.Dpi;AutoScaleDimensions=new SizeF(96,96);
         Font=new Font("Segoe UI",10);ForeColor=Ink;BackColor=Paper;ClientSize=new Size(1024,674);
         MinimumSize=new Size(720,460);
-        foreach(string name in new[]{"Accueil","Navigateurs","Jeux et incidents","Paramètres du logiciel","Conseils et diagnostics"})
+        foreach(string name in new[]{"Accueil","Navigateurs","Jeux et incidents","Paramètres du logiciel","Conseils et diagnostics","Logiciels"})
             tabs.TabPages.Add(new TabPage(name){BackColor=Paper,AutoScroll=true});
         Controls.Add(tabs);
         pause=Command("Suspendre",toggle);
@@ -110,7 +111,12 @@ sealed class MainView : Form {
     void RenderPage(){
         var page=tabs.SelectedTab;
         if(page==null)return;
-        if(tabs.SelectedIndex==(int)Page.Advice){
+        if(tabs.SelectedIndex==(int)Page.Software){
+            if(software==null){
+                software=new SoftwareView(games,incident=>{SelectPage(Page.Advice);advice.SelectIncident(incident);});
+                page.Controls.Add(software);
+            }
+        }else if(tabs.SelectedIndex==(int)Page.Advice){
             if(advice==null){
                 advice=new AdviceView(games,()=>SelectPage(Page.Settings));
                 page.Controls.Add(advice);
@@ -146,6 +152,7 @@ sealed class MainView : Form {
     void RefreshSummary(){
         if(!Visible||WindowState==FormWindowState.Minimized)return;
         if(tabs.SelectedIndex==(int)Page.Advice&&advice!=null)advice.UpdateList();
+        if(tabs.SelectedIndex==(int)Page.Software&&software!=null)software.Render(paused()||unavailable);
         if(tabs.SelectedIndex>1)return;
         string reason=paused()?"Surveillance suspendue":unavailable?"Session indisponible":null;
         titles.Text=reason??(games.Status()+"   ·   "+Number(games.TrackedCount,"titre suivi","titres suivis")+

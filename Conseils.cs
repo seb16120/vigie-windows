@@ -20,23 +20,29 @@ partial class Games {
             Confidence="Élevée sur la suspension. Un fichier absent ou une identité de disque modifiée peuvent l’expliquer.",
             Try="Dans Paramètres du logiciel, ouvre Gérer les lecteurs. Autorise le lecteur de Vigie et ceux où tu souhaites rechercher des jeux.",
             Undo="Rétablis les choix précédents ou restaure la copie de Volumes.txt après avoir quitté Vigie."};
-        if(ReaderError||DiskError||ScanError)yield return new Advice{Title="Suivi des jeux limité",
+        if(ReaderError||DiskError||ScanError||SoftwareReadError||SoftwareWriteError)yield return new Advice{Title="Suivi des incidents limité",
             Evidence=String.Join("  ",new[]{ReaderError?"Lecture du journal Windows indisponible.":"",
-                DiskError?"Erreur sur les données locales.":"",ScanError?"Observation des processus incomplète.":""}.Where(x=>x!="")),
+                DiskError?"Erreur sur les données des jeux.":"",ScanError?"Observation des processus incomplète.":"",
+                SoftwareReadError?"Fichiers des logiciels illisibles.":"",SoftwareWriteError?"Enregistrement des incidents logiciels impossible.":""}.Where(x=>x!="")),
             Confidence="Élevée sur l’erreur signalée. L’historique peut être incomplet.",
             Try="Ouvre le journal depuis l’accueil et relève l’heure de la dernière erreur. Compare-la au Moniteur de fiabilité.",
             Undo="Ferme les deux fenêtres. Cette vérification ne change aucun réglage."};
-        var history=Rows.Concat(shellEvents).Where(e=>e.Kind==GameEvent.Crash||e.Kind==GameEvent.Hang||
+        var history=Rows.Concat(SoftwareRows).Concat(shellEvents).Where(e=>e.Kind==GameEvent.Crash||e.Kind==GameEvent.Hang||
             e.Kind==GameEvent.Stutter||e.Kind==GameEvent.Slow).OrderByDescending(e=>e.At).ToList();
         foreach(var e in history){
             bool shell=IsShell(e.App),web=Browser.NameFor(e.App)!=null;
             var a=new Advice{Incident=e,Title=e.At.ToLocalTime().ToString("dd/MM/yyyy  HH:mm:ss")+"   ·   "+e.Kind+"   ·   "+ReportTitle(e)};
-            var prior=history.Where(x=>x.At<e.At&&(e.At-x.At).TotalDays<=30&&x.Kind==e.Kind&&CI.Equals(e.App,x.App)).ToList();
+            var prior=history.Where(x=>x.Software==e.Software&&x.At<e.At&&(e.At-x.At).TotalDays<=30&&x.Kind==e.Kind&&CI.Equals(e.App,x.App)).ToList();
             a.Evidence="Source  ·  "+e.Source+"     |     "+prior.Count+" cas antérieur"+(prior.Count>1?"s":"")+" du même type sur 30 jours dans l’historique disponible.";
             if(!String.IsNullOrEmpty(e.Module))a.Evidence+="\nModule signalé  ·  "+e.Module;
             if(!String.IsNullOrEmpty(e.Code))a.Evidence+="   "+e.Code;
             if(e.Drop!=null)a.Evidence+="\n"+e.Drop;
-            if(e.Kind==GameEvent.Stutter&&e.NearbyOverlay!=null){
+            if(e.Software){
+                a.Confidence=prior.Count>0?"Moyenne sur la répétition de l’incident. La cause reste incertaine.":"Faible sur la cause. Plusieurs installations peuvent partager ce nom.";
+                a.Try=e.Kind==GameEvent.Crash?"Vérifie l’heure dans Fiabilité Windows. Après avoir sauvegardé ton travail, compare le démarrage du logiciel à vide et avec une copie de test.":
+                    "Laisse les opérations en cours se terminer. Compare ensuite le délai sur un document de test ou une fenêtre vide.";
+                a.Undo="Ferme la fenêtre de test et retrouve ton espace de travail habituel.";
+            }else if(e.Kind==GameEvent.Stutter&&e.NearbyOverlay!=null){
                 a.Evidence+="\nLancement ou apparition proche  ·  "+e.NearbyOverlay;
                 a.Confidence="Faible sur la cause. La proximité dans le temps ne prouve pas l’effet de cette superposition.";
                 a.Try="Hors enregistrement, masque uniquement la superposition "+e.NearbyOverlay+" et rejoue la même scène avec les mêmes réglages.";
@@ -85,7 +91,7 @@ sealed class AdviceView : UserControl {
         foreach(int px in new[]{46,38,44,32,22,25,21,52})layout.RowStyles.Add(new RowStyle(px>=38?SizeType.Absolute:SizeType.Percent,px));
         Controls.Add(layout);
         layout.Controls.Add(new Label{Text="Conseils et diagnostics",Dock=DockStyle.Fill,Font=new Font("Segoe UI",17,FontStyle.Bold)},0,0);
-        layout.Controls.Add(new Label{Text="Historique des jeux et incidents de la session pour les navigateurs et l’Explorateur. Aucun changement automatique.",Dock=DockStyle.Fill},0,1);
+        layout.Controls.Add(new Label{Text="Historique des jeux et logiciels, incidents de la session pour les navigateurs et l’Explorateur. Aucun changement automatique.",Dock=DockStyle.Fill},0,1);
         layout.Controls.Add(select,0,2);
         var headers=new[]{"Indices disponibles","Niveau de confiance","Essai proposé","Retour en arrière"};
         for(int i=0;i<4;i++){
@@ -110,8 +116,14 @@ sealed class AdviceView : UserControl {
         values[0].Text=a.Evidence;values[1].Text=a.Confidence;values[2].Text=a.Try;values[3].Text=a.Undo;
         settings.Visible=a.Settings;
     }
+    internal void SelectIncident(GameEvent incident){
+        UpdateList();
+        var item=select.Items.Cast<Advice>().FirstOrDefault(a=>a.Incident==incident);
+        if(item!=null)select.SelectedItem=item;
+    }
     internal void UpdateList(){
-        int state=(games.Filter.Active?1:0)|(games.ReaderError?2:0)|(games.DiskError?4:0)|(games.ScanError?8:0);
+        int state=(games.Filter.Active?1:0)|(games.ReaderError?2:0)|(games.DiskError?4:0)|(games.ScanError?8:0)|
+            (games.SoftwareReadError?16:0)|(games.SoftwareWriteError?32:0);
         if(select.DroppedDown||(revision==games.Revision&&shellRevision==games.AdviceRevision&&flags==state))return;
         revision=games.Revision;shellRevision=games.AdviceRevision;flags=state;
         var entries=games.Suggestions().ToList();

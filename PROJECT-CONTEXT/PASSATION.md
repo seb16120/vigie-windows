@@ -1,10 +1,16 @@
-# Point de reprise du 17 décembre 2026
+# Point de reprise du 18 décembre 2026
+
+## Logiciels classiques en 2.0.0
+
+L’onglet Logiciels utilise la boucle de cinq secondes et le lecteur d’événements existants. La liste est vide et désactivée par défaut. Les incidents et les règles résident dans deux fichiers locaux distincts des jeux. Les règles des volumes, le silence en jeu et le mécanisme de récupération restent indépendants. Les noms identiques ne sont pas distingués. Le journal Application peut inclure des événements d’autres sessions.
+
+La vérification graphique produit un aperçu Logiciels.png dans le dossier V200 du test. Les essais utilisent des fenêtres fictives et le processus de vérification pour contrôler le suivi sans jeu actif. Aucun gel réel ni arrêt d’un logiciel tiers. La feuille de route publiée va jusqu’au suivi facultatif des logiciels. La prochaine fonctionnalité reste à définir avec le mainteneur.
 
 ## Conseils et lecteurs en 1.9.0
 
 Vigie pour Windows conserve le nom de fichier VeilleExplorateur.exe. Un second lancement utilise un événement local de session pour ouvrir la fenêtre existante. Les conseils prennent les événements disponibles en mémoire sans lire les anciens fichiers Markdown. Aucune action sur le système n’est déclenchée par le diagnostic.
 
-L’éditeur valide les volumes à l’ouverture puis avant écriture. Les exclusions des supports absents sont conservées. Les essais WinForms dans V190 et Conseils portent sur des fichiers de test, sans modifier la configuration de l’installation. Ne jamais publier les données locales. La prochaine étape prévue concerne le suivi facultatif des logiciels classiques.
+L’éditeur valide les volumes à l’ouverture puis avant écriture. Les exclusions des supports absents sont conservées. Les essais WinForms dans V190 et Conseils portent sur des fichiers de test, sans modifier la configuration de l’installation. Ne jamais publier les données locales. Le suivi facultatif des logiciels classiques a été intégré en 2.0.0.
 
 ## Fenêtre principale en 1.8.0
 

@@ -272,36 +272,37 @@ partial class Games {
         if(String.IsNullOrWhiteSpace(s))return "Non renseigné";
         return Regex.Replace(s,@"[\p{C}\x60<>\[\]!]"," ").Trim();
     }
-    string ReportTitle(GameEvent e){return e.BrowserName??Browser.NameFor(e.App)??Label(e.App);}
+    string ReportTitle(GameEvent e){return e.Software?e.App:e.BrowserName??Browser.NameFor(e.App)??Label(e.App);}
     internal void Report(GameEvent e,string existing=null){
         if(!Reports||!(e.Kind==GameEvent.Crash||e.Kind==GameEvent.Hang||e.Kind==GameEvent.Slow||e.Kind==GameEvent.Stutter))return;
         try{
             string title=ReportTitle(e);
-            var prior=(IsShell(e.App)?shellEvents:Rows).Where(x=>x!=e&&x.At<e.At&&x.Kind==e.Kind&&CI.Equals(ReportTitle(x),title)).OrderByDescending(x=>x.At).ToList();
+            var prior=(e.Software?SoftwareRows:IsShell(e.App)?shellEvents:Rows).Where(x=>x!=e&&x.At<e.At&&x.Kind==e.Kind&&CI.Equals(ReportTitle(x),title)).OrderByDescending(x=>x.At).ToList();
             var md=new List<string>{"# "+e.Kind+" · "+Safe(title),"","## Observation","",
                 "- Heure locale du PC — "+e.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss zzz"),
-                "- Catégorie — "+(Browser.NameFor(e.App)!=null?"Navigateur":IsShell(e.App)?"Explorateur Windows":KindOf(e.App)),
+                "- Catégorie — "+(e.Software?"Logiciel":Browser.NameFor(e.App)!=null?"Navigateur":IsShell(e.App)?"Explorateur Windows":KindOf(e.App)),
                 "- Exécutable — "+Safe(e.App),
                 "- Source — "+Safe(e.Source)+(e.Record!=0?" · journal Application, enregistrement "+e.Record:""),
                 "- Module signalé — "+Safe(e.Module),"- Exception — "+Safe(e.Code),
                 "","## Historique local","",
-                "Observations antérieures de même type pour ce titre "+(IsShell(e.App)?"dans les 100 derniers incidents des navigateurs et de l’Explorateur de cette session":"dans les 500 dernières entrées de jeu")+" — "+prior.Count+"."};
+                "Observations antérieures de même type "+(e.Software?"pour ce logiciel dans les 500 dernières entrées des logiciels":IsShell(e.App)?"dans les 100 derniers incidents des navigateurs et de l’Explorateur de cette session":"dans les 500 dernières entrées de jeu")+" — "+prior.Count+"."};
             foreach(var p in prior.Take(3))md.Add("- "+p.At.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")+" · "+Safe(p.Module)+" · "+Safe(p.Code));
             if(!String.IsNullOrEmpty(e.Note)){
                 md.Add("");md.Add("## Chaîne d’attente");md.Add("");
                 md.Add(Safe(e.Note));md.Add("");md.Add("Les modules indiqués sont les points de départ des tâches. Leur présence ne prouve pas la cause du blocage.");
             }
-            if(!IsShell(e.App))PerformanceReport(e,md);
+            if(!e.Software&&!IsShell(e.App))PerformanceReport(e,md);
             md.Add("");md.Add("## Limites du diagnostic");md.Add("");
+            if(e.Software)md.Add("Attribution par nom d’exécutable. Les installations homonymes ne sont pas distinguées.");
             if(e.BrowserName==null&&Browser.NameFor(e.App)!=null)
                 md.Add("Identification par le nom de l’exécutable signalé par Windows. Aucune fenêtre attribuée.");
             md.Add(e.Kind==GameEvent.Stutter?"L’heure indiquée correspond au signalement ou à la détection. Les saccades sont comptées séparément des plantages et des gels.":
                 e.Kind==GameEvent.Slow?"Windows a signalé une fenêtre sans réponse pendant au moins "+(IsShell(e.App)?"20":"30")+" secondes. Un chargement peut suffire.":"Le module signalé désigne le contexte de l’erreur. Il ne prouve pas sa cause.");
-            md.Add("");md.Add("Rapport local de Vigie pour Windows 1.9.0. Vérifier les informations avant partage.");
+            md.Add("");md.Add("Rapport local de Vigie pour Windows 2.0.0. Vérifier les informations avant partage.");
             Directory.CreateDirectory(ReportDir);
             string file=existing??Path.Combine(ReportDir,e.At.ToString("yyyyMMdd-HHmmss-fff")+"-"+e.Record+"-"+Guid.NewGuid().ToString("N").Substring(0,8)+".md");
             Save(file,md);e.ReportPath=file;
-        }catch(Exception ex){log("Rapport de jeu indisponible — "+ex.GetType().Name);}
+        }catch(Exception ex){log("Rapport indisponible — "+ex.GetType().Name);}
     }
     internal void OpenReports(){
         try{

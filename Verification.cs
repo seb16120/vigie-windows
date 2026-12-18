@@ -494,7 +494,7 @@ class Verification {
                     }
                 };
                 f.OpenPage(MainView.Page.Home);
-                Check(tabs.TabPages.Count==5&&tabs.SelectedIndex==0,"Accueil");
+                Check(tabs.TabPages.Count==6&&tabs.SelectedIndex==0,"Accueil");
                 var cards=tabs.SelectedTab.Controls[0].Controls.OfType<TableLayoutPanel>().ToArray();
                 var commands=cards.SelectMany(c=>c.Controls.OfType<Button>()).ToArray();
                 Check(cards[1].Controls.OfType<Label>().Any(l=>l.Text.Contains("1 sur 2"))&&!commands[1].Enabled,"Dossiers et examen");
@@ -526,6 +526,27 @@ class Verification {
                 f.OpenPage(MainView.Page.Advice);
                 Check(tabs.SelectedTab.Controls[0] is AdviceView,"Accès aux conseils");
                 capture("Conseils");
+                f.OpenPage(MainView.Page.Software);
+                var apps=tabs.SelectedTab.Controls.OfType<SoftwareView>().Single();
+                var enable=(CheckBox)apps.Controls.Find("SuiviLogiciels",true).Single();
+                var input=(ComboBox)apps.Controls.Find("NomLogiciel",true).Single();
+                var buttons=apps.Controls[0].Controls.OfType<FlowLayoutPanel>().SelectMany(p=>p.Controls.OfType<Button>()).ToList();
+                Check(!enable.Checked&&!enable.Enabled,"Aucun suivi par défaut");
+                input.Text="Retouche.exe";buttons.Single(b=>b.Text=="Ajouter").PerformClick();
+                Check(enable.Enabled&&!enable.Checked&&!g.TracksSoftware("Retouche.exe"),"Ajout seul sans surveillance");
+                enable.Checked=true;
+                Check(g.TracksSoftware("Retouche.exe"),"Activation logicielle");
+                g.Add(new GameEvent{Software=true,App="Retouche.exe",At=DateTime.UtcNow,Kind=GameEvent.Crash,Source="Windows 1000",Module="exemple.dll"});
+                f.Sync("Surveillance active",false,false);
+                var incidents=(ListView)apps.Controls.Find("Incidents des logiciels",true).Single();
+                Check(incidents.Items.Count==1,"Incident dans la bonne vue");
+                capture("Logiciels");
+                buttons.Single(b=>b.Text=="Conseils et diagnostics").PerformClick();
+                var currentTip=tabs.SelectedTab.Controls[0].Controls[0].Controls.OfType<ComboBox>().Single();
+                Check(((Advice)currentTip.SelectedItem).Incident==g.SoftwareRows[0],"Conseil de l’incident sélectionné");
+                f.OpenPage(MainView.Page.Software);
+                buttons.Single(b=>b.Text=="Retirer de la liste").PerformClick();
+                Check(!enable.Checked&&!g.SoftwareEnabled&&g.SoftwareNames.Count==0&&incidents.Items.Count==1,"Retrait sans effacer l’historique");
                 f.OpenPage(MainView.Page.Settings);
                 before=scans;f.Sync("Surveillance active",false,false);
                 Check(scans==before,"Pas de lecture des fenêtres dans les paramètres");
@@ -546,6 +567,64 @@ class Verification {
             }
         }
         Console.WriteLine("OK 1.8.0 - onglets, compteurs, pause, alerte, accès directs, défilement, fermeture et réouverture.");
+    }
+    static void CheckSoftware(string dir,string known){
+        Directory.CreateDirectory(dir);
+        string name="Retouche.exe";
+        var snapshot=new Dictionary<int,string>{{82,name}};
+        var hung=new Dictionary<IntPtr,Games.SoftwareWindow>{{(IntPtr)1,new Games.SoftwareWindow(82,true)}};
+        var ok=new Dictionary<IntPtr,Games.SoftwareWindow>{{(IntPtr)1,new Games.SoftwareWindow(82,false)}};
+        var gone=new Dictionary<IntPtr,Games.SoftwareWindow>();
+        var appFile=Path.Combine(dir,"Logiciels.txt");
+        var incidents=Path.Combine(dir,"Incidents-logiciels.tsv");
+        using(var g=new Games(dir,Console.WriteLine)){
+            Check(!g.SoftwareEnabled&&!File.Exists(appFile)&&!File.Exists(incidents),"Logiciels facultatifs");
+            g.Configure(new[]{"Jeu.exe"},true,true);
+            foreach(string invalid in new[]{@"C:\prive\Doc.exe","notes.txt","explorer.exe","msedge.exe","Jeu.exe","VeilleExplorateur.exe","GameBar.exe"}){
+                bool refused=false;
+                try{g.ConfigureSoftware(new[]{invalid},true);}catch(ArgumentException){refused=true;}
+                Check(refused&&!File.Exists(appFile),"Nom refusé "+invalid);
+            }
+            g.ConfigureSoftware(new[]{name,"retouche.EXE"},true);
+            Check(g.SoftwareNames.Count==1&&g.TracksSoftware("RETOUCHE.exe")&&!g.Tracks(name)&&!g.Mutes(name),"Séparation des jeux");
+            g.ObserveSoftware(0,snapshot,hung);g.ObserveSoftware(29999,snapshot,hung);
+            Check(g.SoftwareRows.Count==0,"Seuil de 30 secondes");
+            g.ObserveSoftware(30000,snapshot,hung);g.ObserveSoftware(35000,snapshot,hung);
+            Check(g.SoftwareRows.Count==1&&g.SoftwareRows[0].Kind==GameEvent.Slow,"Gel sans doublon");
+            g.ObserveSoftware(40000,snapshot,ok);
+            Check(g.SoftwareRows.Count==2&&g.SoftwareRows[0].Kind==GameEvent.Back,"Reprise confirmée");
+            g.ObserveSoftware(45000,snapshot,hung);g.ObserveSoftware(75000,snapshot,hung);
+            g.ObserveSoftware(80000,snapshot,gone);
+            Check(g.SoftwareRows.Count==3,"Disparition sans fausse reprise");
+            g.ObserveSoftware(85000,snapshot,hung);g.Reset();g.ObserveSoftware(120000,snapshot,hung);
+            Check(g.SoftwareRows.Count==3,"Pause sans faux gel");
+            g.ObserveSoftware(150000,snapshot,hung);g.ObserveSoftware(155000,new Dictionary<int,string>(),gone);
+            Check(g.SoftwareRows.Count==5&&g.SoftwareRows[0].Kind==GameEvent.Left,"Fin après blocage");
+            var stamp=DateTime.UtcNow;
+            var crash=GameEvent.Parse(1000,"Application Error",@"<Event><Data Name='AppName'>C:\Privé\Retouche.exe</Data><Data Name='ModuleName'>C:\Privé\essai.dll</Data></Event>",stamp,52);
+            crash.Software=true;g.Add(crash);g.Add(crash);
+            g.Add(new GameEvent{App=name,Software=true,Kind=GameEvent.Crash,At=stamp,Source="Windows 1001",Record=53});
+            g.SaveSoftwareHistory();
+            Check(g.SoftwareRows.Count==6&&!g.Playing&&g.Rows.Count==0&&!File.ReadAllText(incidents).Contains("Privé"),"Historique local séparé et doublons");
+            var reports=Directory.GetFiles(g.ReportDir,"*.md").Select(File.ReadAllText).ToArray();
+            Check(reports.Length==4&&reports.All(r=>r.Contains("Catégorie — Logiciel")&&!r.Contains("superpositions")&&!r.Contains("Privé")),"Rapports logiciels");
+            Check(g.Suggestions().Any(a=>a.Incident==crash&&a.Try.Contains("logiciel")),"Conseil logiciel");
+        }
+        using(var g=new Games(dir,Console.WriteLine)){
+            Check(g.TracksSoftware(name)&&g.SoftwareRows.Count==6&&g.SoftwareRows.All(x=>x.Software),"Relecture");
+            g.ConfigureSoftware(new[]{name},false);
+            g.Add(new GameEvent{Software=true,App=name,At=DateTime.UtcNow,Kind=GameEvent.Hang,Source="Windows 1002"});
+            Check(!g.TracksSoftware(name)&&g.SoftwareRows.Count==6,"Arrêt immédiat");
+            g.Configure(new string[0],false,false);
+            g.Options(false,false);
+            g.ConfigureSoftware(new[]{known},true);
+            g.Poll(100);
+            Check(!g.Playing&&!g.ReaderError&&g.RunningSoftware.Contains(known),"Logiciel actif sans jeu ni rapports");
+            g.Configure(new[]{known},true,true);
+            Check(!g.TracksSoftware(known)&&g.Tracks(known),"Priorité au catalogue de jeux");
+            g.ConfigureSoftware(new string[0],false);
+        }
+        Console.WriteLine("OK 2.0.0 - logiciels, désactivation par défaut, pause, reprise, historique, séparation des jeux, rapports et conseils.");
     }
     static void CheckAdvice(string dir){
         Directory.CreateDirectory(dir);
@@ -614,7 +693,8 @@ class Verification {
         var dir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Test-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         var known=Process.GetCurrentProcess().ProcessName+".exe";
-        CheckView(Path.Combine(dir,"V190"));
+        CheckView(Path.Combine(dir,"V200"));
+        CheckSoftware(Path.Combine(dir,"Logiciels"),known);
         CheckAdvice(Path.Combine(dir,"Conseils"));
         CheckBrowsers(Path.Combine(dir,"V170"));
         CheckVolumes(Path.Combine(dir,"V163"));
