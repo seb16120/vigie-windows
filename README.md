@@ -10,7 +10,7 @@ Cette préversion de test est **non signée**. Elle fonctionne sans Git, sans in
 
 1. Faites un clic droit sur le ZIP et choisissez **Extraire tout…** dans un dossier personnel.
 2. Ouvrez le dossier extrait et lancez `VeilleExplorateur.exe`.
-3. Double-cliquez sur le **dossier jaune** près de l’horloge. Si l’icône est masquée, ouvrez le chevron.
+3. Double-cliquez ou faites un clic droit puis choisissez **Ouvrir Vigie** sur le **dossier jaune** près de l’horloge. Si l’icône est masquée, ouvrez le chevron.
 
 [Empreinte SHA-256](https://github.com/seb16120/vigie-windows/releases/download/v2.1.0-test.1/Vigie-2.1.0-Portable-Windows-x64.zip.sha256) · [Toutes les versions](https://github.com/seb16120/vigie-windows/releases) · [Signaler un problème](https://github.com/seb16120/vigie-windows/issues)
 
