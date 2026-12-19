@@ -2,9 +2,19 @@
 
 Vigie détecte les blocages de l’Explorateur et des navigateurs, aide à rétablir le Bureau et consigne les incidents des jeux sélectionnés. Les rapports restent sur le PC.
 
-**Version 2.1.0 · Windows 11 x64**  ·  [Mode d’emploi](Guide.txt)  ·  [Feuille de route 2.2 à 3.0](FEUILLE-DE-ROUTE.md)  ·  [Soutenir Vigie](SOUTENIR.md)
+## 📥 Télécharger Vigie pour Windows
 
-Le dossier jaune affiche **Vigie pour Windows**. L’exécutable conserve le nom `VeilleExplorateur.exe` pour les raccourcis existants. Un second lancement rouvre la fenêtre de l’instance active.
+**[Télécharger Vigie 2.1.0 portable pour Windows 11 x64 (ZIP, 106 Kio)](https://github.com/seb16120/vigie-windows/releases/download/v2.1.0-test.1/Vigie-2.1.0-Portable-Windows-x64.zip)**
+
+Cette préversion de test est **non signée**. Elle fonctionne sans Git, sans installation et sans compilation.
+
+1. Faites un clic droit sur le ZIP et choisissez **Extraire tout…** dans un dossier personnel.
+2. Ouvrez le dossier extrait et lancez `VeilleExplorateur.exe`.
+3. Double-cliquez sur le **dossier jaune** près de l’horloge. Si l’icône est masquée, ouvrez le chevron.
+
+[Empreinte SHA-256](https://github.com/seb16120/vigie-windows/releases/download/v2.1.0-test.1/Vigie-2.1.0-Portable-Windows-x64.zip.sha256) · [Toutes les versions](https://github.com/seb16120/vigie-windows/releases) · [Signaler un problème](https://github.com/seb16120/vigie-windows/issues)
+
+[Mode d’emploi](Guide.txt) · [Feuille de route 2.2 à 3.0](FEUILLE-DE-ROUTE.md) · [Soutenir Vigie](SOUTENIR.md)
 
 ## Nouveautés de la 2.1.0
 
@@ -42,9 +52,9 @@ Pour vérifier l’attribution, ouvrir **Enregistrer sous** dans un navigateur e
 
 Les nouveaux navigateurs sont uniquement observés. Les rapports de blocage précisent le navigateur et le type de fenêtre identifié. Les titres des pages et les noms de fichiers choisis ne sont pas enregistrés.
 
-## Premier lancement
+## Compiler Vigie à partir des sources
 
-Le ZIP du dépôt contient les sources à compiler. Une fois compilé, Vigie peut fonctionner sans installateur.
+Cette section concerne les sources accessibles via **Code → Download ZIP**. Si vous avez téléchargé la version portable ci-dessus, passez directement à la section [Utilisation](#utilisation).
 
 1. Cloner le dépôt ou extraire le ZIP des sources dans un dossier personnel accessible en écriture.
 2. Ouvrir PowerShell dans ce dossier et lancer `./Construire.ps1`. Le script utilise le compilateur .NET Framework 4.x x64 de Windows et lance les tests internes.
@@ -54,6 +64,8 @@ Le ZIP du dépôt contient les sources à compiler. Une fois compilé, Vigie peu
 Pour une utilisation portable, copier `VeilleExplorateur.exe` et `Guide.txt` depuis `build` dans un dossier personnel dédié avant le premier lancement. Vigie y conserve ses réglages et ses historiques. Éviter de partager le dossier après utilisation.
 
 ## Utilisation
+
+Un second lancement de `VeilleExplorateur.exe` rouvre la fenêtre de l’instance active.
 
 Dans **Paramètres du logiciel**, **Filtrer Win + G** tente d’intercepter le raccourci. [Windows peut parfois quand même ouvrir la Game Bar](https://learn.microsoft.com/fr-fr/windows/powertoys/keyboard-manager).
 
